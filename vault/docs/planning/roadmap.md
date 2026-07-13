@@ -32,7 +32,14 @@ Prior roadmaps (the v1 epic/milestone table, the v2 phase ledger) live in git hi
   sealed the pre-existing struck-slot truth leak. Records in the decisions log.*
 - **Phase 4 — content: the context puzzles.** Day 2–3 batches; the directory-discrepancy
   puzzle; winnable inference slots; patterns 2–6 (`reset_v3_intake.md` §6); the new
-  registry seeds.
+  registry seeds. ✅ *done 2026-07-13 — the winnability proof extended to inference
+  BEFORE content (S1: `inference-winnable` build check + play-faithful winnable-test
+  path); twelve new entries (201–205, 301–307 incl. the 307 enclosure), keys
+  `stack-five`/`sixth-gallery` live, day-2/3 mail (Ferro debuts), per-lure band copy +
+  the F2 wipe-crossing greeting (fires day 3, P4-5). S2/S3 ran as parallel opus
+  subagents (P4-3), S4/S5 amber-voice, S6 invariant audit clean (two should-fixes
+  landed: duplicate-forge announcement, F2 predicate extracted + tested). 251 tests;
+  decisions P4-1…P4-6 in `sprint_04_content.md`.*
 - **Phase 5 — Quippy's widening.** Ghost-text, summarize, batch fill, memory-across-the-
   wipe; band tuning over the day structure.
 - **Phase 6 — the graph.** `map` — the wiki-graph as a first-class AMBER tool.
@@ -48,8 +55,9 @@ Prior roadmaps (the v1 epic/milestone table, the v2 phase ledger) live in git hi
 | 1 — Frame engine | ✅ done (2026-07-04) |
 | 2 — Opening | ✅ done (2026-07-05) |
 | 3 — OS | ✅ done (2026-07-07) |
-| 4 — Context-puzzle content | next |
-| 5–7 | horizon |
+| 4 — Context-puzzle content | ✅ done (2026-07-13) |
+| 5 — Quippy's widening | next |
+| 6–7 | horizon |
 
 Each phase ends playable. Update this table at each phase close; record decisions in
 `amber_build_decisions.md` as they land.

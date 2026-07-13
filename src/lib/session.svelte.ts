@@ -17,6 +17,10 @@
  * `quippyMet` — false until Quippy's uninvited first contact fires. v3 trigger
  * (decision v3-C): the player's FIRST successful forged-and-committed citation —
  * Quippy watches honest work before it interrupts. Latched per run.
+ * `quippyMetDay` — the day first contact fired (null until it has). Run state,
+ * like `quippyMet`: the wipe never touches it, which is the point — Quippy's
+ * cross-wipe continuity greeting (Phase 4, fork F2) only makes sense when the
+ * acquaintance predates today's erasure.
  * `day` — the current day, 1-based. Inbound files with `day <= session.day` are
  * mounted (reachable); the rest have not arrived yet. Tests may set 0 ("before the
  * first batch") to make every inbound file unreachable.
@@ -26,11 +30,13 @@
 export const session = $state<{
   booting: boolean;
   quippyMet: boolean;
+  quippyMetDay: number | null;
   day: number;
   notes: string[];
 }>({
   booting: true,
   quippyMet: false,
+  quippyMetDay: null,
   day: 1,
   notes: [],
 });
@@ -64,6 +70,7 @@ export function advanceDay(): void {
 export function resetSession(): void {
   session.booting = true;
   session.quippyMet = false;
+  session.quippyMetDay = null;
   session.day = 1;
   session.notes = [];
 }

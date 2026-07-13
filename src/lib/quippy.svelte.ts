@@ -6,6 +6,8 @@
 // primitive — the panel calls game's insert(ref, value, 'quippy') directly.
 
 import { exposure, breaches, anchorOf } from './game.svelte.ts';
+import { session } from './session.svelte.ts';
+import { redactedSpansOf } from './ui.svelte.ts';
 
 // ── Exposure bands (§4) ────────────────────────────────────────────────────
 // Four bands keyed to exposure (driven by Quippy reliance), so a player who leans
@@ -131,6 +133,29 @@ export const QUIPPY_GREETING: Record<QuippyBand, string> = {
   'post-breach':
     "You don't have to point anymore. I have the shape of it. The record finishes from here, with you or after you — it's the same record either way.",
 };
+
+/**
+ * Is the cross-wipe continuity greeting (Phase 4, fork F2 — the bible's loudest tell)
+ * eligible right now? Decision P4-5 fixed the timing: SCP-41B-204 MOUNTS on day 2, so
+ * "you left 204 half-done" is only true continuity on DAY 3 — the morning after the
+ * player worked it and the 4 PM erasure took their notes. The guards, each load-bearing:
+ *  - day 3 exactly (the line says "yesterday");
+ *  - the acquaintance predates today (`quippyMetDay < day`) — a first contact this
+ *    morning has no wipe-crossing memory to violate;
+ *  - low/mid band only (by high, the act has curdled past "welcome back!");
+ *  - 204 still holds a redacted span — the tell fires only when Quippy is RIGHT
+ *    (a false memory reads as a bug; a true one reads as a violation).
+ * The once-per-run spend is the panel's (it owns the dismiss); this is the pure predicate.
+ */
+export function day2TellEligible(band: QuippyBand): boolean {
+  return (
+    session.day === 3 &&
+    session.quippyMetDay !== null &&
+    session.quippyMetDay < session.day &&
+    (band === 'low' || band === 'mid') &&
+    redactedSpansOf('SCP-41B-204').length > 0
+  );
+}
 
 /** Quippy's terse line after a one-click fill, by band. Rationed; never a speech. */
 export function quippyFillLine(band: QuippyBand): string {

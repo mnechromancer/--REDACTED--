@@ -22,26 +22,72 @@ import {
   makeRef,
   anchorOf,
   commitWithCitations,
-  crossMentions,
   splitRef,
   endState,
 } from '../game.svelte.ts';
-import type { Corpus, ForgedCitation } from '../corpus.ts';
+import type { Corpus, ForgedCitation, ScpFile } from '../corpus.ts';
 import { session } from '../session.svelte.ts';
 
 /** Strip markup so a "selected span" is plain prose, the way the UI hands one over. */
 function plain(body: string): string {
   return body.replace(/⟦[^⟧]+⟧/g, ' ').replace(/\[\[([^\]]+)\]\]/g, '$1');
 }
+
+/**
+ * One forged span per clear occurrence of `word` in `body`: the plain-prose suffix
+ * starting at each hit. Suffixes from different offsets are distinct strings, so each
+ * survives commit's (item, lowercased text) dedup — the way a player can stake two
+ * different spans inside ONE file and have both count toward an inference meter.
+ */
+function spansCarrying(body: string, word: string): string[] {
+  const prose = plain(body);
+  const hay = prose.toLowerCase();
+  const needle = word.toLowerCase();
+  const spans: string[] = [];
+  let i = hay.indexOf(needle);
+  while (i !== -1) {
+    spans.push(prose.slice(i));
+    i = hay.indexOf(needle, i + needle.length);
+  }
+  return spans;
+}
+
+/**
+ * The play-faithful forging recipe for one slot. Teaching → the citeIn files (the
+ * authored guarantee; one carrying span each suffices). Inference → spans from ANY
+ * reachable file whose prose carries the word, own file excluded — exactly what
+ * `corroborates` accepts at play. NOT co-carrier bodies: the self-leak rule means a
+ * co-carrier's own body never holds the word (co-carriers gate `isUngroundable`,
+ * they are not the span source), so forging from them would fail every authored
+ * inference slot silently.
+ */
+function forgeCitationsFor(ref: string): ForgedCitation[] {
+  const anchor = anchorOf(ref);
+  if (anchor.grounding.kind === 'teaching') {
+    return anchor.grounding.citeIn
+      .filter((item) => corpus[item])
+      .map((item) => ({ item, text: plain(corpus[item].body) }));
+  }
+  const own = splitRef(ref).item;
+  return [...reachableFiles()]
+    .filter((item) => item !== own && corpus[item])
+    .flatMap((item) => spansCarrying(corpus[item].body, anchor.truth).map((text) => ({ item, text })));
+}
 import corpusData from '../../../static/corpus.json';
 
 const REAL = corpusData as unknown as Corpus;
 
+/** The last mount day: with every batch on the desk, the whole target is committable.
+ * Per-day grounding sufficiency is the BUILD's guarantee (grounding-citeable /
+ * inference-winnable); this suite proves the end-to-end solve. */
+function lastDay(c: Corpus): number {
+  return Math.max(1, ...Object.values(c).map((f) => ((f.collection ?? 'inbound') === 'local' ? 1 : (f.day ?? 1))));
+}
 
 beforeEach(() => {
   loadCorpus(REAL);
   for (const k of Object.keys(overlay)) delete overlay[k];
-  session.day = 1; // v3: the day is the gate (all fixture files are inbound day-1)
+  session.day = lastDay(REAL); // v3: the day is the gate — stand on the final mount day
   breaches.clear();
   exposure.value = 0;
 });
@@ -84,18 +130,9 @@ describe('the real authored pair solves to the true ending via AMBER alone', () 
         const o = overlay[ref];
         const truth = anchorOf(ref).truth;
         if (o && o.value === truth) continue; // already solved
-        const anchor = anchorOf(ref);
-        // Forge a citation from each grounding source: teaching → the citeIn files;
-        // inference → the solved co-carriers' files. The "selected span" is that file's
-        // plain prose — it grounds only if the word truly stands in it (commit judges).
-        const sources =
-          anchor.grounding.kind === 'teaching'
-            ? anchor.grounding.citeIn
-            : crossMentions(ref).map((r) => splitRef(r).item);
-        const citations: ForgedCitation[] = sources
-          .filter((item) => corpus[item])
-          .map((item) => ({ item, text: plain(corpus[item].body) }));
-        const r = commitWithCitations(ref, truth, citations);
+        // Forge from each slot's grounding source (forgeCitationsFor — teaching from
+        // citeIn, inference from any reachable word-carrying prose); commit judges.
+        const r = commitWithCitations(ref, truth, forgeCitationsFor(ref));
         if (r.ok) progressed = true;
       }
     }
@@ -107,5 +144,95 @@ describe('the real authored pair solves to the true ending via AMBER alone', () 
     expect(e.outcome).toBe('loop-broken');
     expect(exposure.value).toBe(0);
     expect(breaches.size).toBe(0);
+  });
+});
+
+// The real corpus has no non-self inference slot yet (Phase 4 authors the first), so
+// the inference forging path above would go silently unexercised. This fixture proves
+// it against the shape sprint 04 will ship: the co-carrier's body does NOT hold the
+// word (the self-leak rule guarantees it never will), and the two grounding spans are
+// two occurrences inside ONE other file — commitable only because the recipe forges
+// from any reachable word-carrying prose, deduped per (item, lowercased text).
+describe('the inference solve path is play-faithful (fixture — no authored inference slot exists yet)', () => {
+  const MINI: Corpus = {
+    'SCP-41B-901': {
+      item: 'SCP-41B-901',
+      object_class: 'Euclid',
+      site: 'Site-41B',
+      entity_self: false,
+      xrefs: [],
+      breach_effect: { kind: 'corrupt_search' },
+      anchors: [
+        {
+          id: 'a1',
+          slot_type: 'location',
+          truth: 'lodestone',
+          grounding: { kind: 'inference', threshold: 2 },
+          concept: 'the-lodestone',
+          exposure_weight: 2,
+        },
+      ],
+      body: 'holdings are assigned to ⟦a1⟧; the survey disagrees.',
+    } as ScpFile,
+    'SCP-41B-902': {
+      item: 'SCP-41B-902',
+      object_class: 'Euclid',
+      site: 'Site-41B',
+      entity_self: false,
+      xrefs: [],
+      breach_effect: { kind: 'corrupt_search' },
+      anchors: [
+        {
+          id: 'a1',
+          slot_type: 'location',
+          truth: 'lodestone',
+          grounding: { kind: 'inference', threshold: 2 },
+          concept: 'the-lodestone',
+          exposure_weight: 2,
+        },
+      ],
+      // the co-carrier's body never holds the word — it gates isUngroundable only.
+      body: 'the same place, named nowhere on this sheet: ⟦a1⟧.',
+    } as ScpFile,
+    'REF-09': {
+      item: 'REF-09',
+      object_class: 'N/A',
+      site: 'Site-81C',
+      collection: 'local',
+      entity_self: false,
+      xrefs: [],
+      breach_effect: { kind: 'corrupt_search' },
+      anchors: [],
+      body: 'the lodestone points north when boxed. a second lodestone, kept apart, does not.',
+    } as ScpFile,
+  };
+
+  it('meets a threshold of 2 from two occurrences in one non-co-carrier file', () => {
+    loadCorpus(MINI);
+    session.day = 1;
+    const ref = makeRef('SCP-41B-901', 'a1');
+    const citations = forgeCitationsFor(ref);
+    // the recipe found both REF-09 spans and staked nothing from the slot's own file.
+    expect(citations.every((c) => c.item !== 'SCP-41B-901')).toBe(true);
+    expect(citations.filter((c) => c.item === 'REF-09')).toHaveLength(2);
+    const r = commitWithCitations(ref, 'lodestone', citations);
+    expect(r.ok).toBe(true);
+    expect(r.grounded).toBe(2);
+    expect(r.threshold).toBe(2);
+    expect(exposure.value).toBe(0); // AMBER's verb: zero exposure, always
+  });
+
+  it('co-carrier bodies alone cannot ground it (the gap this recipe closed)', () => {
+    loadCorpus(MINI);
+    session.day = 1;
+    const ref = makeRef('SCP-41B-901', 'a1');
+    // the OLD recipe: forge whole co-carrier bodies. The self-leak rule means the word
+    // is not there; the meter must stay at zero and the commit must refuse.
+    const r = commitWithCitations(ref, 'lodestone', [
+      { item: 'SCP-41B-902', text: plain(MINI['SCP-41B-902'].body) },
+    ]);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('insufficient');
+    expect(r.grounded).toBe(0);
   });
 });

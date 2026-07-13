@@ -17,7 +17,9 @@
     QUIPPY_GREETING,
     QUIPPY_FIRST_CONTACT,
     quippyFillLine,
+    day2TellEligible,
   } from '../lib/quippy.svelte.ts';
+  import { quippyLureLine, QUIPPY_DAY2_GREETING } from '../lib/quippyLures.ts';
 
   let { files }: { files: { item: string }[] } = $props();
 
@@ -43,7 +45,27 @@
   // While the intro is mid-pitch, hold back the fill UI; reveal it on the last beat.
   const offering = $derived(!inIntro || introDone);
 
-  const greeting = $derived(inIntro ? introLine : QUIPPY_GREETING[band]);
+  // The cross-wipe continuity greeting (Phase 4, fork F2; timing decision P4-5 —
+  // the eligibility predicate and its rationale live in quippy.svelte.ts as
+  // `day2TellEligible`, where it is tested). The panel owns only the once-per-run
+  // spend: the tell holds for the whole open and is spent on dismiss via the
+  // effect's cleanup, so it never repeats.
+  let day2TellSpent = $state(false);
+  const day2TellLive = $derived(!inIntro && !day2TellSpent && day2TellEligible(band));
+  $effect(() => {
+    if (ui.mode === 'quippy' && day2TellLive) {
+      return () => {
+        day2TellSpent = true;
+      };
+    }
+  });
+
+  const greeting = $derived(inIntro ? introLine : day2TellLive ? QUIPPY_DAY2_GREETING : QUIPPY_GREETING[band]);
+
+  // Quippy's pitch on the CURRENT slot's reading (S5 — per-lure band copy, written
+  // against each lure's specific wrongness). Undefined for unlured slots and at
+  // post-breach (the act has dropped; quippyLureLine returns nothing there).
+  const pitch = $derived(ref && fillable ? quippyLureLine(ref, band) : undefined);
 
   // The forced-entry glitch (playtest ask — Quippy "just appeared," which undersold
   // the whole thesis that it is an INTRUDER, not a menu). First contact fights its
@@ -115,6 +137,7 @@
           <span class="lbl">field</span>
           <span class="val">{spanLabel(ref)}</span>
         </div>
+        {#if pitch}<p class="q-pitch {band}">{pitch}</p>{/if}
         <div class="q-suggestions">
           {#each suggestions as s (s.value)}
             <button
@@ -380,6 +403,11 @@
   .q-fillline { margin: 0.6rem 0 0; font-size: 0.82rem; font-style: italic; color: #b89ad0; }
   .q-fillline.high { color: #c890c0; }
   .q-fillline.post-breach { color: #d88a98; }
+
+  /* Quippy's per-slot pitch on the reading (S5 lure copy) — a murmur above the
+     chips, same register as the fill line. */
+  .q-pitch { margin: 0 0 0.55rem; font-size: 0.82rem; font-style: italic; color: #b89ad0; line-height: 1.45; }
+  .q-pitch.high { color: #c890c0; }
 
   .q-settled { margin: 0; color: #8a7aa2; font-style: italic; }
   .q-foot {

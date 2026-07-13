@@ -30,9 +30,13 @@ it later.
 
 ## 1. Live keys
 
-*None yet. The first keys land with the Phase-4 content pass (day-2+ batches — day-1
-teaching slots may not need concept keys at all; their grounding is the shelf, not a
-co-carrier).*
+| Key | Carriers | Collection / day | Orphan risk | Notes |
+|---|---|---|---|---|
+| `stack-five` | `SCP-41B-204#a1` ✎ (teaching, truth "Sze"), `SCP-41B-204#a2` ✎ (inference, threshold 2, truth "Stack V"), `SCP-41B-305#a2` ✎ (inference, threshold 2, truth "Stack V") | 204: inbound / day 2; 305: inbound / day 3 | none (3 carriers; ≥2 reachable by day 2) | The deep gallery Sze detached to. 204/a2 is the phase's first winnable inference slot: its two clear "Stack V" spans are REF-04's directory line + 205's standing distribution. 204/a1 carries the key as the **day-2 co-carrier** (decision P4-4) so 204/a2's `inference-winnable` gate passes on its own day — the two 204 anchors hold **different** truths ("Sze" vs "Stack V"), so propagation (truth-matched) never mis-fires between them. 305/a2 (day 3) grounds from the same REF-04 + 205 spans; a player who solved 204 first watches propagation carry it. |
+| `sixth-gallery` | `SCP-41B-302#a1` ✎ (inference, threshold 2, truth "the Sixth Gallery"), `SCP-41B-303#a3` ✎ (teaching, truth "the Sixth Gallery" — the margin slot "⟦a3⟧ boxes moved up two — nobody signed the move order") | 302, 303: inbound / day 3 | none (2 carriers; the teaching carrier makes `isUngroundable` pass) | The triangulation flagship (pattern 5). Both grounding spans — extract A (1949) and extract C (1974) — live in the enclosure record SCP-41B-307, never in 302's own body (decision P4-2: a slot's file can't hold its own truth, and `corroborates` rejects own-file citations). 303/a3's teaching cite also points at 307. |
+
+*(day-1 teaching slots need no concept keys — their grounding is the shelf, not a
+co-carrier.)*
 
 ## 2. Candidate keys from surviving canon (non-binding)
 

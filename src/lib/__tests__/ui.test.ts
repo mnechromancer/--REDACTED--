@@ -259,6 +259,19 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     expect(workspace.citations.length).toBe(1);
   });
 
+  it('a duplicate forge is ANNOUNCED, not silent — the dedup rule taught where it bites (S6)', () => {
+    // The case the rule matters for: identical TEXT at two different occurrences
+    // (e.g. the exact truth phrase in each of two extracts) is one span to AMBER.
+    captureSelection('SCP-41B-002', 'holding alpha');
+    forgeCitation();
+    captureSelection('SCP-41B-002', 'holding alpha'); // the second occurrence, selected identically
+    forgeCitation();
+    const last = terminal.lines[terminal.lines.length - 1];
+    expect(last.tone).toBe('reject');
+    expect(last.text).toMatch(/already staked/);
+    expect(last.text).toMatch(/differ in text/); // the way out is stated, not hinted
+  });
+
   it('forge is a no-op with no selection', () => {
     captureSelection('', '');
     expect(forgeCitation()).toBeNull();

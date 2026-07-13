@@ -203,6 +203,13 @@ export function forgeCitation(): ForgedCitation | null {
     workspace.citations.push(sel);
     if (prepare.ref) prepare.selected.push(workspace.citations.length - 1);
     log(`forged citation ◂ ${sel.item}: 「${truncate(sel.text)}」 (workspace: ${workspace.citations.length})`, 'echo');
+  } else {
+    // The silent no-op was a wall (S6): a player staking the SAME text at a second
+    // occurrence — e.g. the exact truth phrase in each of two extracts — saw nothing
+    // happen and no reason. AMBER states the gate rule at the moment it bites: a span
+    // is its file + its text; identical text is one span, staked once. (To count both
+    // occurrences toward a meter, select them differently — the surrounding words.)
+    log(`span already staked — identical text counts once. distinct spans differ in text.`, 'reject');
   }
   focusWord.token++;
   return sel;
@@ -264,6 +271,7 @@ let lastLeftSpan: string | null = null;
 export function noteHonestCommit(solvedRef: string): void {
   if (session.quippyMet) return;
   session.quippyMet = true;
+  session.quippyMetDay = session.day; // the continuity greeting (F2) needs to know the acquaintance crossed a wipe
   ui.quippyReason = 'first-contact';
   const target =
     lastLeftSpan && lastLeftSpan !== solvedRef && resolveSlot(lastLeftSpan).state === 'redacted'

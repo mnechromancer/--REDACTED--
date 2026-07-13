@@ -17,9 +17,11 @@ import {
 import {
   quippyBand,
   quippySuggestions,
+  day2TellEligible,
   QUIPPY_MID_THRESHOLD,
   QUIPPY_HIGH_THRESHOLD,
 } from '../quippy.svelte.ts';
+import type { Corpus } from '../corpus.ts';
 import { makeCorpus } from './fixtures.ts';
 import { session } from '../session.svelte.ts';
 
@@ -104,5 +106,74 @@ describe('one-click fill is the spend (the costed route)', () => {
     insert(F1_A1, 'alpha', 'quippy'); // what the panel calls
     expect(overlay[F1_A1]).toMatchObject({ via: 'quippy', source: 'inserted' });
     expect(exposure.value).toBeGreaterThan(0);
+  });
+});
+
+// ── The cross-wipe continuity greeting (Phase 4 F2, timing P4-5) ─────────────
+// The tell may only fire when Quippy's impossible memory is TRUE: day 3 exactly
+// (204 mounts day 2 — "yesterday" has to exist), the acquaintance predating today's
+// wipe, the act not yet curdled past warmth, and 204 genuinely still holding a blank.
+
+describe('day2TellEligible (F2 — the wipe-crossing greeting)', () => {
+  // A minimal corpus holding the file the greeting is ABOUT: 204 with one slot.
+  const TELL_CORPUS: Corpus = {
+    'SCP-41B-204': {
+      item: 'SCP-41B-204',
+      object_class: 'Safe',
+      site: 'Site-41B',
+      day: 2,
+      entity_self: false,
+      xrefs: [],
+      breach_effect: { kind: 'corrupt_search' },
+      anchors: [
+        {
+          id: 'a1',
+          slot_type: 'agent',
+          truth: 'Sze',
+          grounding: { kind: 'teaching', citeIn: ['REF-04'] },
+          exposure_weight: 2,
+        },
+      ],
+      body: 'records officer (founding): ⟦a1⟧.',
+    },
+  };
+
+  beforeEach(() => {
+    loadCorpus(TELL_CORPUS);
+    for (const k of Object.keys(overlay)) delete overlay[k];
+    breaches.clear();
+    exposure.value = 0;
+    session.day = 3;
+    session.quippyMetDay = 1;
+  });
+
+  it('fires on day 3, met earlier, low/mid band, 204 still blank', () => {
+    expect(day2TellEligible('low')).toBe(true);
+    expect(day2TellEligible('mid')).toBe(true);
+  });
+
+  it('never fires on day 2 — 204 mounted TODAY; the memory would be false (P4-5)', () => {
+    session.day = 2;
+    expect(day2TellEligible('low')).toBe(false);
+  });
+
+  it('never fires when first contact happened this morning (no wipe crossed)', () => {
+    session.quippyMetDay = 3;
+    expect(day2TellEligible('low')).toBe(false);
+  });
+
+  it('never fires before first contact at all', () => {
+    session.quippyMetDay = null;
+    expect(day2TellEligible('low')).toBe(false);
+  });
+
+  it('never fires once the act has curdled (high / post-breach)', () => {
+    expect(day2TellEligible('high')).toBe(false);
+    expect(day2TellEligible('post-breach')).toBe(false);
+  });
+
+  it('never fires once 204 is fully restored — Quippy is only ever RIGHT', () => {
+    insert(makeRef('SCP-41B-204', 'a1'), 'Sze', 'amber');
+    expect(day2TellEligible('low')).toBe(false);
   });
 });

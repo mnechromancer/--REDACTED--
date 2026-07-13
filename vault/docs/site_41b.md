@@ -102,7 +102,10 @@ pass. The old detailed cluster specs live in `archive/` for mining, not for reus
   (the Negative Stacks); the site's own countermeasures, never resolved as anomalous or
   not (the Retention Methods); and the high-tier discovery that archive and territory are
   coupled (the Drift). These five *registers* survive as the corpus's tonal palette — the
-  clusters as content plans are retired.
+  clusters as content plans are retired. The Quiet Departments' first named instance to
+  reach the receiving station is the **Office of Continuity** — a receipt stamp on returned
+  requisitions that maps to no office on any annex blueprint, answers no routing inquiry,
+  and draws on an appropriation line older than the system that hosts it.
 - **The retention methods.** Triplicate, the reading rota, **fixative ink** mixed to a
   recipe with one illegible step, Sze's concordance experiments. Concept survives: the
   site's rituals *work*, and they are why the record can still be reconstructed at all.
@@ -145,6 +148,12 @@ Functions survive; their authored expression is owed anew:
   verbs appear in different files).
 - **Liaison T. Andrade (Site-41)** — countersignature on every pre-1968 manifest; the
   parent-site hole given a name.
+
+*Environs (place/office, not a person):* the **Office of Continuity** — an org-chart hole
+with a stamp and no staff: it receipts returned requisitions and sits on the reading rota's
+standing distribution, appears on no annex blueprint, and answers nothing; registered as a
+place the paperwork routes to, never a person the player can meet, so the human cast stays
+closed.
 
 ### 4.2 Receiving-site cast (named Phase 2 — lives only in mail)
 - **P. Redding, Records Supervision** — the supervisor who delegated the task downward and

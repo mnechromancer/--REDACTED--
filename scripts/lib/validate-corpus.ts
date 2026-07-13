@@ -59,6 +59,7 @@ export function validateCorpus(files: ScpFile[], opts: ValidateOptions = {}): Va
   errors.push(...checkEntitySelf(files, opts.allowIncomplete));
   errors.push(...checkXrefs(files, byItem));
   errors.push(...checkGroundingCiteable(files, byItem));
+  errors.push(...checkInferenceWinnable(files));
 
   return errors;
 }
@@ -231,6 +232,93 @@ export function checkGroundingCiteable(
             file: f.item,
           });
         }
+      }
+    }
+  }
+  return errors;
+}
+
+/**
+ * Count the clear (non-redacted) occurrences of `word` in `body`, case-insensitively.
+ * Each occurrence is a span the player could select and stake, and commit's dedup key
+ * is (item, lowercased text) — so two occurrences inside ONE file are two distinct
+ * stakeable spans, both counting toward an inference threshold.
+ */
+function countClearOccurrences(body: string, word: string): number {
+  const plain = body.replace(ANCHOR_TOKEN, ' ').toLowerCase();
+  const needle = word.toLowerCase();
+  let n = 0;
+  let i = plain.indexOf(needle);
+  while (i !== -1) {
+    n++;
+    i = plain.indexOf(needle, i + needle.length);
+  }
+  return n;
+}
+
+/**
+ * The inference-slot winnability guarantee (v3 Phase 4 — S1). Teaching slots carry
+ * their proof in `citeIn`; inference slots carry none, so the build must prove the two
+ * things the runtime gate will demand of the player on the slot's OWN day:
+ *
+ *  (a) the ungroundable-gate mirror (`isUngroundable` in game.svelte.ts) — at least one
+ *      OTHER anchor sharing the slot's concept key, in a file mounted no later than the
+ *      slot. Without a reachable co-carrier every commit rejects 'ungroundable', however
+ *      many good spans the player forges. A key-less inference slot can never pass.
+ *  (b) the threshold mirror (`corroborates` + the commit dedup) — at least `threshold`
+ *      distinct clear spans carrying the truth word across files mounted no later than
+ *      the slot, EXCLUDING the slot's own file (a slot's own file can never ground it —
+ *      and the self-leak rule forbids the word standing there anyway). Counted per
+ *      clear occurrence, matching the (item, lowercased text) dedup at play.
+ *
+ * Both halves use the day gate the way `checkGroundingCiteable` does for citeIn: a
+ * carrier or span that mounts AFTER the slot would leave it unwinnable on its own day.
+ * Self-file slots are exempt — the entity is starved, never solved.
+ */
+export function checkInferenceWinnable(files: ScpFile[]): ValidationError[] {
+  const errors: ValidationError[] = [];
+  for (const f of files) {
+    if (f.entity_self) continue;
+    for (const a of f.anchors) {
+      if (a.grounding.kind !== 'inference') continue;
+      const ref = `${f.item}#${a.id}`;
+
+      // (a) the ungroundable-gate mirror: a same-key co-carrier reachable at the slot's day.
+      if (!a.concept) {
+        errors.push({
+          rule: 'inference-winnable',
+          message: `${ref} is an inference slot with no concept key — no co-carrier can ever exist, so every commit would reject 'ungroundable'`,
+          file: f.item,
+        });
+      } else {
+        const hasCoCarrier = files.some(
+          (g) =>
+            dayOf(g) <= dayOf(f) &&
+            g.anchors.some((b) => b.concept === a.concept && `${g.item}#${b.id}` !== ref),
+        );
+        if (!hasCoCarrier) {
+          errors.push({
+            rule: 'inference-winnable',
+            message: `${ref} (key "${a.concept}") has no same-key co-carrier in any file mounted by day ${dayOf(f)} — the slot rejects 'ungroundable' on its own day (a later-day carrier does not count, same as a citeIn that mounts after the slot)`,
+            file: f.item,
+          });
+        }
+      }
+
+      // (b) the threshold mirror: enough distinct clear spans, reachable at the slot's day.
+      const threshold = a.grounding.threshold;
+      let spans = 0;
+      for (const g of files) {
+        if (g.item === f.item) continue; // a slot's own file can never ground it
+        if (dayOf(g) > dayOf(f)) continue; // mounts after the slot — unreachable on its day
+        spans += countClearOccurrences(g.body, a.truth);
+      }
+      if (spans < threshold) {
+        errors.push({
+          rule: 'inference-winnable',
+          message: `${ref} truth "${a.truth}" has ${spans} clear span${spans === 1 ? '' : 's'} across files mounted by day ${dayOf(f)} (own file excluded — it can never ground itself), below its threshold of ${threshold}`,
+          file: f.item,
+        });
       }
     }
   }

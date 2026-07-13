@@ -9,8 +9,10 @@ import {
   checkEntitySelf,
   checkXrefs,
   checkGroundingCiteable,
+  checkInferenceWinnable,
   bodyContainsWord,
 } from '../validate-corpus.ts';
+import type { ScpFile } from '../../../src/lib/corpus.ts';
 import { VALID_003, VALID_001, validFiles, clone } from './fixtures.ts';
 
 function index(files = validFiles()) {
@@ -266,6 +268,142 @@ describe('per-file parsing — collection/day (v3)', () => {
   it('rejects a local file with anchors (the shelf is in the clear)', () => {
     const raw = VALID_003.replace('site: "Site-41B"', 'site: "Site-41B"\ncollection: "local"');
     expect(() => parseEntry(raw)).toThrow(/zero anchors/);
+  });
+});
+
+// ── v3 Phase 4 (S1) — inference winnability ─────────────────────────────────
+// The proof extends to inference BEFORE Phase 4 authors an inference slot: the real
+// corpus has zero non-self inference slots today, so every rule here is exercised on
+// fixtures — a good slot passes, and each way a slot can be unwinnable fails loudly.
+
+describe('cross-file: inference winnability (checkInferenceWinnable)', () => {
+  /**
+   * A minimal winnable inference corpus, sprint-04-shaped (`stack-five`): two inbound
+   * day-1 inference slots co-carrying one concept key, both grounded by TWO clear
+   * occurrences of the truth word in ONE shelf volume — neither slot's own body holds
+   * the word (the self-leak rule), so the co-carrier bodies can never be the span
+   * source; the shelf is.
+   */
+  function inferenceFixture(): ScpFile[] {
+    const anchor = {
+      id: 'a1',
+      slot_type: 'location' as const,
+      truth: 'lodestone',
+      grounding: { kind: 'inference' as const, threshold: 2 },
+      concept: 'the-lodestone',
+      exposure_weight: 2,
+    };
+    return [
+      {
+        item: 'SCP-41B-210',
+        object_class: 'Euclid',
+        site: 'Site-41B',
+        entity_self: false,
+        xrefs: [],
+        breach_effect: { kind: 'corrupt_search' },
+        anchors: [structuredClone(anchor)],
+        body: 'holdings are assigned to ⟦a1⟧; the survey disagrees.',
+      },
+      {
+        item: 'SCP-41B-211',
+        object_class: 'Euclid',
+        site: 'Site-41B',
+        entity_self: false,
+        xrefs: [],
+        breach_effect: { kind: 'corrupt_search' },
+        anchors: [structuredClone(anchor)],
+        body: 'the same place, named nowhere on this sheet: ⟦a1⟧.',
+      },
+      {
+        item: 'REF-09',
+        object_class: 'N/A',
+        site: 'Site-81C',
+        collection: 'local',
+        entity_self: false,
+        xrefs: [],
+        breach_effect: { kind: 'corrupt_search' },
+        anchors: [],
+        body: 'the lodestone points north when boxed. a second lodestone, kept apart, does not.',
+      },
+    ];
+  }
+
+  it('passes on a winnable pair: shared key, two clear shelf spans (two in ONE file count)', () => {
+    const files = inferenceFixture();
+    expect(checkInferenceWinnable(files)).toEqual([]);
+    // and through the aggregate driver path (no self-file in this fixture — the gap flag).
+    expect(validateCorpus(files, { allowIncomplete: true })).toEqual([]);
+  });
+
+  it('fires when the slot has no concept key (no co-carrier can ever exist)', () => {
+    const files = inferenceFixture();
+    files[0].anchors[0].concept = undefined;
+    const errs = checkInferenceWinnable(files);
+    expect(
+      errs.some((e) => e.rule === 'inference-winnable' && /SCP-41B-210#a1/.test(e.message) && /no concept key/.test(e.message)),
+    ).toBe(true);
+  });
+
+  it('fires when no same-key co-carrier exists (the isUngroundable mirror)', () => {
+    const files = inferenceFixture();
+    files[1].anchors[0].concept = 'another-key-entirely';
+    const errs = checkInferenceWinnable(files);
+    expect(
+      errs.some((e) => e.rule === 'inference-winnable' && /SCP-41B-210#a1/.test(e.message) && /co-carrier/.test(e.message)),
+    ).toBe(true);
+    // and the aggregate driver path surfaces it — the build fails loudly, not just the unit.
+    expect(validateCorpus(files, { allowIncomplete: true }).some((e) => e.rule === 'inference-winnable')).toBe(true);
+  });
+
+  it('fires when the co-carrier mounts AFTER the slot (the citeIn-after-mount analog)', () => {
+    const files = inferenceFixture();
+    files[1].day = 2; // 211 arrives day 2; 210 (day 1) is ungroundable on its own day
+    const errs = checkInferenceWinnable(files);
+    expect(
+      errs.some((e) => /SCP-41B-210#a1/.test(e.message) && /co-carrier/.test(e.message) && /day 1/.test(e.message)),
+    ).toBe(true);
+    // 211 itself stays winnable: 210 (day 1) is a reachable co-carrier by day 2.
+    expect(errs.some((e) => /SCP-41B-211#a1/.test(e.message))).toBe(false);
+  });
+
+  it('fires when the clear spans fall below the threshold', () => {
+    const files = inferenceFixture();
+    files[2].body = 'the lodestone points north when boxed.'; // one span, threshold 2
+    const errs = checkInferenceWinnable(files);
+    expect(
+      errs.some((e) => /SCP-41B-210#a1/.test(e.message) && /1 clear span\b/.test(e.message) && /threshold of 2/.test(e.message)),
+    ).toBe(true);
+  });
+
+  it('does not count spans in files that mount after the slot', () => {
+    const files = inferenceFixture();
+    files[2].collection = undefined; // the grounding volume becomes inbound…
+    files[2].day = 2; // …and arrives a day late
+    const errs = checkInferenceWinnable(files);
+    expect(
+      errs.some((e) => /SCP-41B-210#a1/.test(e.message) && /0 clear spans/.test(e.message)),
+    ).toBe(true);
+  });
+
+  it("does not count spans in the slot's own file (the corroborates mirror)", () => {
+    const files = inferenceFixture();
+    // The word leaks into the slot's own prose; the shelf goes silent. corroborates
+    // rejects own-file citations at play, so this slot is unwinnable — the build says so.
+    files[0].body = 'assigned to ⟦a1⟧; the lodestone, the lodestone — the sheet repeats itself.';
+    files[2].body = 'nothing of use on this shelf.';
+    const errs = checkInferenceWinnable(files);
+    expect(
+      errs.some((e) => /SCP-41B-210#a1/.test(e.message) && /0 clear spans/.test(e.message) && /own file excluded/.test(e.message)),
+    ).toBe(true);
+  });
+
+  it('exempts self-file inference slots (the entity is starved, never solved)', () => {
+    const files = inferenceFixture();
+    files[0].entity_self = true; // the slot file becomes the entity…
+    files[0].anchors[0].concept = undefined; // …with a hopeless slot
+    files[1].anchors = []; // and no other inference slot remains to check
+    files[2].body = 'nothing of use on this shelf.';
+    expect(checkInferenceWinnable(files)).toEqual([]);
   });
 });
 
