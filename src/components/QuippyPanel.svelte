@@ -10,7 +10,7 @@
   import { anchorOf, resolveSlot, exposure, isReachable } from '../lib/game.svelte.ts';
   import { insert } from '../lib/game.svelte.ts';
   import { untrack } from 'svelte';
-  import { ui, dismissQuippy, spanLabel, takeNotesBack } from '../lib/ui.svelte.ts';
+  import { ui, dismissQuippy, spanLabel, takeNotesBack, summaryOn, summaryTaken, takeSummary } from '../lib/ui.svelte.ts';
   import { session } from '../lib/session.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
   import {
@@ -98,6 +98,20 @@
   });
   function giveBack() {
     returned = takeNotesBack();
+  }
+
+  // Summarize (sprint B): three lines for the open record. Asking is the touch; a
+  // summary already bought shows again for nothing.
+  const sumItem = $derived(summaryOn(ui.activeFile) ? ui.activeFile : null);
+  let summary = $state<string[] | null>(null);
+  let summaryFor = $state<string | null>(null);
+  $effect(() => {
+    if (ui.mode !== 'quippy' || ui.activeFile !== summaryFor) summary = null;
+  });
+  function sumUp() {
+    if (!sumItem) return;
+    summary = takeSummary(sumItem);
+    summaryFor = sumItem;
   }
 
   const struggleLine = $derived(
@@ -249,6 +263,22 @@
         <p class="q-settled">That one's settled already. Nothing there for me — find me a blank.</p>
       {:else if offering}
         <p class="q-settled">Open a record and point me at a blank. I'll see to the rest.</p>
+      {/if}
+
+      {#if offering && !notesOffer && sumItem}
+        <div class="q-sum">
+          {#if summary}
+            <p class="q-sum-head">{sumItem}, short version:</p>
+            <ul class="q-sum-lines">
+              {#each summary as l, i (i)}<li>{l}</li>{/each}
+            </ul>
+          {:else}
+            <button type="button" class="q-cand" onclick={sumUp}>
+              <span class="ctext">{summaryTaken(sumItem) ? 'Want it again?' : 'Long one. Want the short version?'}</span>
+              <span class="oneclick" aria-hidden="true">sum it up ▸</span>
+            </button>
+          {/if}
+        </div>
       {/if}
 
       <p class="q-foot">{files.length} record{files.length === 1 ? '' : 's'} open · exposure {exposure.value}</p>
@@ -461,6 +491,9 @@
   .q-target .val { color: #c9a8ec; font-family: ui-monospace, Menlo, monospace; font-size: 0.8rem; }
 
   .q-suggestions { display: flex; flex-direction: column; gap: 0.4rem; }
+  .q-sum { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid #2c2340; }
+  .q-sum-head { margin: 0 0 0.3rem; font-size: 0.78rem; color: #9d6bd6; }
+  .q-sum-lines { margin: 0; padding-left: 1.1rem; color: #e6daf5; font-size: 0.9rem; line-height: 1.5; }
   .q-cand {
     display: flex;
     align-items: center;

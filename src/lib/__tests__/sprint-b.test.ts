@@ -230,3 +230,42 @@ describe('the run read back at the ending', () => {
     expect(runReadback(true)).toEqual([]);
   });
 });
+
+import { summaryOn, summaryTaken, takeSummary, SUMMARY_WEIGHT } from '../ui.svelte.ts';
+import { QUIPPY_DIGESTS } from '../quippyDigests.ts';
+import realCorpus from '../../../static/corpus.json';
+
+describe('summarize', () => {
+  it('nothing before first contact; asking is the touch, once per record', () => {
+    expect(summaryOn('SCP-41B-001')).toBeNull();
+    session.quippyMet = true;
+    QUIPPY_DIGESTS['SCP-41B-001'] = ['a', 'b', 'c'];
+    expect(summaryOn('SCP-41B-001')).toEqual(['a', 'b', 'c']);
+    expect(exposure.value).toBe(0); // the offer costs nothing
+    expect(takeSummary('SCP-41B-001')).toEqual(['a', 'b', 'c']);
+    expect(exposure.value).toBe(SUMMARY_WEIGHT);
+    expect(summaryTaken('SCP-41B-001')).toBe(true);
+    takeSummary('SCP-41B-001');
+    expect(exposure.value).toBe(SUMMARY_WEIGHT);
+    // it fills nothing, and still forecloses the true ending
+    for (const r of allRefs()) insert(r, anchorOf(r).truth, 'amber');
+    expect(endState().outcome).not.toBe('loop-broken');
+    delete QUIPPY_DIGESTS['SCP-41B-001'];
+  });
+
+  it('every inbound record but the self-file has three lines, and none carries a word a field is asking for', () => {
+    const files = Object.values(realCorpus as unknown as Record<string, { item: string; collection?: string; entity_self?: boolean; anchors: { truth: string }[] }>);
+    const inbound = files.filter((f) => f.collection !== 'local' && !f.entity_self);
+    const truths = files.flatMap((f) => f.anchors.map((a) => a.truth.toLowerCase()));
+    expect(inbound.length).toBeGreaterThan(0);
+    for (const f of inbound) {
+      const d = QUIPPY_DIGESTS[f.item];
+      expect(d, f.item).toBeDefined();
+      expect(d.length, f.item).toBe(3);
+      for (const line of d) {
+        expect(line.length, line).toBeLessThanOrEqual(90);
+        for (const t of truths) expect(new RegExp(`\\b${t}\\b`, 'i').test(line), `${f.item}: "${line}" carries "${t}"`).toBe(false);
+      }
+    }
+  });
+});

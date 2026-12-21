@@ -26,6 +26,7 @@ import { parseBody } from './parseBody.ts';
 import { session, advanceDay } from './session.svelte.ts';
 import { breaches, offBoardTouch, quippyTouched } from './game.svelte.ts';
 import { STRUGGLE_REJECTS, quippyMorningDue } from './quippy.svelte.ts';
+import { QUIPPY_DIGESTS } from './quippyDigests.ts';
 import { mailArrivingOn } from './mail.svelte.ts';
 
 export type InterfaceMode = 'amber' | 'quippy';
@@ -421,7 +422,7 @@ export function noteRefusal(ref: string, ungroundable: boolean): boolean {
 // a glow on the blank it wants. The pull is visual because the copy is short.
 // Only after first contact, never on a breached board. AMBER knows nothing of it.
 
-export type NudgeKind = 'refusal' | 'idle' | 'opened' | 'morning';
+export type NudgeKind = 'refusal' | 'idle' | 'opened' | 'morning' | 'long';
 /** `token` bumps on every nudge so the same kind twice still re-animates. */
 export const nudge = $state<{ kind: NudgeKind | null; token: number; ref: string | null }>({
   kind: null,
@@ -533,6 +534,7 @@ export function openFile(item: string): boolean {
   // field being restored.
   focusSpan(firstRedactedSpan(item) ?? null);
   log(`open ${item}`, 'echo');
+  callLong(item);
   return true;
 }
 
@@ -776,4 +778,33 @@ export function runReadback(clean: boolean): string[] {
     out.push('You never sent Quippy away.');
   }
   return out;
+}
+
+// ── Summarize (sprint B) ─────────────────────────────────────────────────────
+// The anti-reading tool: three lines for a record the player has not read. Asking
+// is the touch (decision B-6); a summary already bought can be shown again free.
+// The lines are authored (quippyDigests.ts) and get less honest by the record's day.
+export const SUMMARY_WEIGHT = 1;
+
+export function summaryOn(item: string | null): string[] | null {
+  if (!item || !session.quippyMet || breaches.size > 0) return null;
+  return QUIPPY_DIGESTS[item] ?? null;
+}
+export function summaryTaken(item: string): boolean {
+  return quippyTouched.has(`quippy:sum:${item}`);
+}
+export function takeSummary(item: string): string[] {
+  const lines = summaryOn(item);
+  if (!lines) return [];
+  offBoardTouch(`sum:${item}`, SUMMARY_WEIGHT);
+  return lines;
+}
+
+// The mascot calls out a long record the first time it is opened each shift.
+const calledLong = new Set<string>();
+function callLong(item: string): void {
+  const key = `${session.day}:${item}`;
+  if (calledLong.has(key) || summaryTaken(item) || !summaryOn(item)) return;
+  calledLong.add(key);
+  nudgeQuippy('long', null);
 }

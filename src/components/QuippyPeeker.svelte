@@ -17,6 +17,7 @@
     idle: ['Still here!', 'Need a hand?', 'Stuck?'],
     opened: ['Hi!'],
     morning: ['Morning!'],
+    long: ['Long one!', 'Short version?', 'I read it already!'],
   };
   const BUBBLE_MS = 9000;
   const IDLE_MS = 40000;

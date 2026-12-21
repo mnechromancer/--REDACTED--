@@ -20,6 +20,12 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   (`runReadback`): the field refused most (two or more refusals), and how many times
   Quippy was sent away with nothing taken. Same three endings.
 
+- **Summarize.** With a record open, the panel offers "sum it up": three authored
+  lines (`quippyDigests.ts`). Day-1 digests are accurate, day-2 digests wave off the
+  odd detail, day-3 digests leave out the sentence that matters. The mascot calls out
+  each record once a shift when it is first opened. A test keeps every digest free of
+  any word a field is asking for. The copy is a draft awaiting the owner's read.
+
 ## Decisions
 
 - **B-1 — taking the notes is a touch.** It fills no field, so it is recorded off the
@@ -40,11 +46,14 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   run. The word alone commits nothing (the span must still be found), and past low the
   grey word is the lure where one is authored. Watch for it in the second playtest.
 
+- **B-6 — asking for a summary is the touch** (`quippy:sum:<item>`, weight 1, once per
+  record; shown again free). Same shape as B-1: it fills nothing and still forecloses
+  the true ending. The offer itself costs nothing.
+
 ## Waiting on the owner (cards)
 
 - The 1968 reply after an honest day 3.
 
 ## Not started
 
-Summarize (needs authored digests per record, in the owner's register), the second
-blind playtest (the sprint's gate).
+The second blind playtest (the sprint's gate). The 1968 line, if the owner says yes.
