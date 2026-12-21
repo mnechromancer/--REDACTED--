@@ -5,7 +5,8 @@
 // as exposure rises), and the per-band greeting lines. It does NOT own the commit
 // primitive — the panel calls game's insert(ref, value, 'quippy') directly.
 
-import { exposure, breaches, anchorOf, allRefs, overlay, corpus, splitRef, dayOf } from './game.svelte.ts';
+import { exposure, breaches, anchorOf, allRefs, overlay, corpus, splitRef, dayOf, reachableFiles } from './game.svelte.ts';
+import type { SlotType } from './corpus.ts';
 import { session } from './session.svelte.ts';
 import { redactedSpansOf } from './ui.svelte.ts';
 
@@ -256,17 +257,87 @@ export function quippyMorningLine(): string {
 }
 
 // ── Ghost-text (sprint B) ────────────────────────────────────────────────────
-// Its word, greyed into AMBER's WORD box while the player types. Owner's ruling
-// (2026-12-21): seeing it is free; only accepting it is a touch. It completes from
-// the same candidates the panel would offer at this band, so at high exposure the
-// only word it can finish is its own. Never before first contact, never on a
-// breached board. At low it waits for a typed letter; past that it fills an empty box.
-export function quippyGhost(ref: string | null, typed: string): string | null {
+// Its word, greyed into AMBER's WORD box while the player types. Owner's rulings
+// (2026-12-21): seeing it is free, only accepting it is a touch (B-5); and at low it
+// GUESSES from any letters (B-7). It used to complete the field's own word only, so its
+// mere appearance confirmed a guess for free. Now what it shows depends on the typed
+// letters and the field's printed type, never on the field's truth: no field answers
+// differently because its word was typed right. The guess is often wrong, and accepting
+// a wrong one is a wrong fill like any other. Past low the run is already touched, and it
+// completes from the panel's own candidates first (at high, only its own word).
+// Never before first contact, never on a breached board. At low it waits for a letter.
+
+/** Office words it guesses with, beside the consignment's own. All stand on the shelf or fit it. */
+const GUESS_WORDS: Record<SlotType, readonly string[]> = {
+  object: [
+    'Euclid', 'Keter', 'Safe', 'annotation', 'audit', 'binding', 'carbon copy', 'cognitohazardous',
+    'copper', 'custody', 'disposal', 'duplicate', 'escort', 'filing', 'galena', 'handling', 'informational',
+    'ink', 'journal', 'key', 'ledger', 'manifest', 'memetic', 'microfilm', 'notation', 'order', 'perceptual',
+    'posture', 'quarantine', 'reconstruction', 'review', 'storage', 'transit', 'triplicate', 'uranium', 'voucher',
+  ],
+  agent: ['Andrade', 'Custodian', 'Director', 'Halloran', 'Liaison', 'Marsh', 'Sze', 'Vogel'],
+  location: [
+    'Archives', 'Catalogue', 'Dispatch', 'Facilities', 'Intake', 'Liaison', 'Personnel', 'Records',
+    'Stack I', 'Stack II', 'Stack III', 'Stack IV', 'the Fifth Gallery', 'the Seventh Gallery', 'Transit',
+  ],
+  outcome: ['cancelled', 'filed', 'lost', 'retained', 'transferred'],
+};
+
+/** Every word it may guess, by type: the list above plus the mounted consignment's words. */
+function guessPool(): { type: SlotType; value: string }[] {
+  const pool = (Object.keys(GUESS_WORDS) as SlotType[]).flatMap((type) => GUESS_WORDS[type].map((value) => ({ type, value })));
+  for (const f of reachableFiles()) {
+    const file = corpus[f];
+    if (file.entity_self) continue;
+    for (const a of file.anchors) {
+      for (const value of a.lure ? [a.truth, a.lure] : [a.truth]) {
+        if (!pool.some((w) => w.type === a.slot_type && w.value === value)) pool.push({ type: a.slot_type, value });
+      }
+    }
+  }
+  return pool;
+}
+
+/** A leading article is not typed: "six" completes "the Sixth Gallery". */
+const bare = (w: string) => w.replace(/^the /i, '');
+
+/** A steady, truth-blind order per field, so the guess does not flicker between letters. */
+function guessRank(ref: string, value: string): number {
+  let h = 2166136261;
+  for (const ch of `${ref}|${value}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822507);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+export interface QuippyGhost {
+  /** what completes the box: starts with the typed letters, whatever their case */
+  shown: string;
+  /** what accepting it fills */
+  value: string;
+}
+
+export function quippyGhost(ref: string | null, typed: string): QuippyGhost | null {
   if (!ref || !session.quippyMet) return null;
   const band = quippyBand();
   if (band === 'post-breach') return null;
   const t = typed.trimStart().toLowerCase();
-  const words = quippySuggestions(ref).map((s) => s.value);
-  if (!t) return band === 'low' ? null : (words[0] ?? null);
-  return words.find((w) => w.length > t.length && w.toLowerCase().startsWith(t)) ?? null;
+  const finish = (value: string): QuippyGhost | null => {
+    const shown = t.startsWith('the') ? value : bare(value);
+    return shown.length > t.length && shown.toLowerCase().startsWith(t) ? { shown, value } : null;
+  };
+  if (band !== 'low') {
+    const own = quippySuggestions(ref).map((s) => s.value);
+    if (!t) return own[0] ? { shown: own[0], value: own[0] } : null;
+    for (const w of own) {
+      const g = finish(w);
+      if (g) return g;
+    }
+    return null;
+  }
+  if (!t) return null;
+  const type = anchorOf(ref).slot_type;
+  const hits = guessPool().filter((w) => finish(w.value));
+  const fit = hits.filter((w) => w.type === type);
+  const best = (fit.length ? fit : hits).sort((a, b) => guessRank(ref, a.value) - guessRank(ref, b.value))[0];
+  return best ? finish(best.value) : null;
 }

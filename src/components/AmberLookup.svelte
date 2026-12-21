@@ -143,11 +143,11 @@
   // Quippy's ghost-text in AMBER's WORD box. Looking is free; Tab (or its chip) takes
   // the word as a Quippy fill: no citation, exposure charged, the run tainted.
   const ghost = $derived(prepare.ref && fillable ? quippyGhost(prepare.ref, word) : null);
-  const ghostRest = $derived(ghost ? ghost.slice(word.trimStart().length) : '');
+  const ghostRest = $derived(ghost ? ghost.shown.slice(word.trimStart().length) : '');
   function takeGhost() {
     if (!prepare.ref || !ghost) return;
     const target = prepare.ref;
-    const propagated = insert(target, ghost, 'quippy', (item) => isReachable(item));
+    const propagated = insert(target, ghost.value, 'quippy', (item) => isReachable(item));
     if (propagated.length) logPropagation(target, propagated);
     session.tally.touchesSeen = quippyTouched.size; // taken, not sent away
     cancelPrepare();

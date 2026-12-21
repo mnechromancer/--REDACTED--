@@ -50,6 +50,13 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   run. The word alone commits nothing (the span must still be found), and past low the
   grey word is the lure where one is authored. Watch for it in the second playtest.
 
+- **B-7 — at low the ghost guesses from any letters** (owner's card, 2026-12-21, "Guess
+  from any letters"). It draws on a fixed list of office words plus the mounted
+  consignment's, by the field's type, in an order that never looks at the truth. So its
+  appearing says nothing about a guess, and it is often wrong. A wrong one accepted is a
+  wrong fill: struck, 2.5 times the field's weight (5 of the 10 to breach on a weight-2
+  field). B-5 stands. Mid and high are unchanged.
+
 - **B-6 — asking for a summary is the touch** (`quippy:sum:<item>`, weight 1, once per
   record; shown again free). Same shape as B-1: it fills nothing and still forecloses
   the true ending. The offer itself costs nothing.
@@ -77,8 +84,6 @@ Reported by the tester, then reproduced in Chromium and fixed (2026-12-21):
 
 Still open from that playtest:
 
-- Ghost-text works as a free answer check: the grey word shows only on a right prefix.
-  This is the known cost of B-5, seen in play.
 - 000 states the rules outright on day 3, and nothing before it says what help costs.
 - `diff` pairs directory rows badly (sprint C needs `diff` anyway).
 - A reload forgets the numbered `xref` list and skips the rest of the 0400 report.
@@ -114,7 +119,6 @@ costs nothing. First contact prints the answer to a field the player has not tri
 
 - Copy read: the 16 digests (`quippyDigests.ts`), the 1968 line (`ANNEX_REPLY`), the
   notes-back and nudge lines.
-- Whether B-5 changes now that the free answer check has been seen in play.
 - Merge of PR 3 (a merge deploys to Pages).
 
 ## Next

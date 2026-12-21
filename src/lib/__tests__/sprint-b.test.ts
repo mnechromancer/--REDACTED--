@@ -4,6 +4,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
+  corpus, splitRef,
   loadCorpus, overlay, exposure, breaches, quippyTouched, offBoard, insert, endState, allRefs, anchorOf,
 } from '../game.svelte.ts';
 import { session, resetSession, addNote, notesOn } from '../session.svelte.ts';
@@ -158,16 +159,48 @@ describe('ghost-text', () => {
     expect(quippyGhost(ref(), t[0])).toBeNull();
   });
 
-  it('at low it waits for a letter, then finishes the word; looking costs nothing', () => {
+  it('at low it waits for a letter, then guesses; looking costs nothing', () => {
     session.quippyMet = true;
-    const t = anchorOf(ref()).truth;
     expect(quippyGhost(ref(), '')).toBeNull();
-    expect(quippyGhost(ref(), t[0].toUpperCase())).toBe(t);
-    expect(quippyGhost(ref(), t)).toBeNull(); // nothing left to finish
+    expect(quippyGhost(ref(), 'EU')?.shown).toBe('Euclid');
+    expect(quippyGhost(ref(), 'Euclid')).toBeNull(); // nothing left to finish
     expect(quippyGhost(ref(), 'zzz')).toBeNull();
     expect(exposure.value).toBe(0);
     expect(quippyTouched.size).toBe(0);
     expect(overlay[ref()]).toBeUndefined();
+  });
+
+  it('at low its appearance proves nothing: the same letters show or not on every field', () => {
+    session.quippyMet = true;
+    const refs = allRefs().filter((r) => !corpus[splitRef(r).item].entity_self);
+    const typed = new Set<string>();
+    for (const r of refs) {
+      const t = anchorOf(r).truth.replace(/^the /, '').toLowerCase();
+      for (let n = 1; n <= t.length; n++) typed.add(t.slice(0, n));
+    }
+    for (const t of typed) {
+      expect(new Set(refs.map((r) => quippyGhost(r, t) !== null)).size, `"${t}"`).toBe(1);
+    }
+  });
+
+  it('at low the guess does not depend on the truth of the field', () => {
+    session.quippyMet = true;
+    const a = anchorOf(ref());
+    const truth = a.truth;
+    // Two words already in its vocabulary: swapping which one is true changes nothing.
+    a.truth = 'Keter';
+    const was = [...'abcdefghijklmnopqrstuvwxyz'].map((c) => quippyGhost(ref(), c)?.value);
+    a.truth = 'Euclid';
+    const now = [...'abcdefghijklmnopqrstuvwxyz'].map((c) => quippyGhost(ref(), c)?.value);
+    a.truth = truth;
+    expect(now).toEqual(was);
+  });
+
+  it('completes past a leading article and fills the whole phrase', () => {
+    session.quippyMet = true;
+    const g = quippyGhost(ref(), 'fif');
+    expect(g).toEqual({ shown: 'Fifth Gallery', value: 'the Fifth Gallery' });
+    expect(quippyGhost(ref(), 'the fif')?.shown).toBe('the Fifth Gallery');
   });
 
   it('past low it fills an empty box, and at high only its own word', () => {
@@ -175,10 +208,10 @@ describe('ghost-text', () => {
     const a = anchorOf(ref());
     a.lure = 'zebra';
     exposure.value = 3;
-    expect(quippyGhost(ref(), '')).toBe('zebra');
-    expect(quippyGhost(ref(), a.truth[0])).toBe(a.truth);
+    expect(quippyGhost(ref(), '')?.value).toBe('zebra');
+    expect(quippyGhost(ref(), a.truth[0])?.value).toBe(a.truth);
     exposure.value = 7;
-    expect(quippyGhost(ref(), '')).toBe('zebra');
+    expect(quippyGhost(ref(), '')?.value).toBe('zebra');
     expect(quippyGhost(ref(), a.truth[0])).toBeNull();
     delete a.lure;
   });
