@@ -269,3 +269,13 @@ describe('summarize', () => {
     }
   });
 });
+
+import { ANNEX_REPLY, MAILBOX } from '../mail.svelte.ts';
+describe('the 1968 reply', () => {
+  it('is one line, dated 1968, and no day delivers it', () => {
+    expect(ANNEX_REPLY.body).toContain('1968');
+    expect(ANNEX_REPLY.body.split('\n').length).toBe(2);
+    expect(MAILBOX.some((m) => m.id === ANNEX_REPLY.id)).toBe(false);
+    expect(/quippy/i.test(ANNEX_REPLY.body + ANNEX_REPLY.from + ANNEX_REPLY.subject)).toBe(false);
+  });
+});

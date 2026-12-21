@@ -174,6 +174,19 @@ export const MAILBOX: MailMessage[] = [
   },
 ];
 
+// ── The one reply (sprint B; owner's ruling 2026-12-21: "Yes, one line, once") ──
+// The annex does not answer. Once, after the day-3 transmittal of a complete record
+// with no Quippy touch, one line comes back up the wire. No instruction, no reward,
+// dated 1968. It is not in MAILBOX: no day delivers it, and no other run sees it.
+// The ending card prints it (EndState). DRAFT COPY — awaiting the owner's read.
+export const ANNEX_REPLY: MailMessage = {
+  id: 'annex-1968',
+  day: 3,
+  from: 'SITE-41B DEEP-RECORDS ANNEX — RECORDS OFFICE',
+  subject: 'RE: consignments 41B/108 to 41B/110',
+  body: 'Dated 9 November 1968.\nReceived. Third copy agrees.',
+};
+
 // ── Read-state + delivery ───────────────────────────────────────────────────
 
 const readIds = new SvelteSet<string>();

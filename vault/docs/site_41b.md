@@ -49,6 +49,10 @@ return receipt stamps from no registered office; funding continues through an ap
 line no directorate can locate. Site-41B is the annex whose parent went quiet — the "B" is
 the thesis: a derivative site, a copy of record, that outlived its original.
 
+**One exception (owner's ruling 2026-12-21):** after the day-3 transmittal of a complete,
+untouched record, one line comes back from the annex, dated 1968 (`ANNEX_REPLY` in
+`mail.svelte.ts`). It instructs nothing and is never repeated.
+
 **Under v3, Site-41B itself is never visited and does not answer.** The batches arrive on
 schedule from a site that, as far as anyone can confirm, no longer picks up the phone. The
 player meets Site-41B only as its paperwork — which is the game's whole register.

@@ -26,6 +26,10 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   each record once a shift when it is first opened. A test keeps every digest free of
   any word a field is asking for. The copy is a draft awaiting the owner's read.
 
+- **The 1968 reply.** On the true ending the card prints one inbound message from the
+  annex records office, dated 1968: "Received. Third copy agrees." Owner's card: "Yes,
+  one line, once". Draft copy awaiting his read. `site_41b.md` records the exception.
+
 ## Decisions
 
 - **B-1 — taking the notes is a touch.** It fills no field, so it is recorded off the
@@ -52,8 +56,7 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
 
 ## Waiting on the owner (cards)
 
-- The 1968 reply after an honest day 3.
 
 ## Not started
 
-The second blind playtest (the sprint's gate). The 1968 line, if the owner says yes.
+The second blind playtest (the sprint's gate).

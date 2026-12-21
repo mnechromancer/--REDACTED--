@@ -10,6 +10,7 @@
 
   import { session } from '../lib/session.svelte.ts';
   import { manifestLines } from '../lib/os.ts';
+  import { ANNEX_REPLY } from '../lib/mail.svelte.ts';
   import { clearSave } from '../lib/persist.svelte.ts';
   import { runEnded, runReadback } from '../lib/ui.svelte.ts';
 
@@ -85,6 +86,14 @@
           {#each manifest as m, i (i)}<p class="manifest-line">{m}</p>{/each}
         </div>
       {/if}
+      {#if e.outcome === 'loop-broken'}
+        <div class="reply" role="note" aria-label="one new message">
+          <p class="reply-head">1 NEW MESSAGE · INBOUND LINE</p>
+          <p class="reply-meta">FROM: {ANNEX_REPLY.from}</p>
+          <p class="reply-meta">SUBJ: {ANNEX_REPLY.subject}</p>
+          <p class="reply-body">{ANNEX_REPLY.body}</p>
+        </div>
+      {/if}
       <button class="restart" onclick={newShift}>↺ NEW SHIFT</button>
     </div>
   </div>
@@ -132,6 +141,12 @@
   .readback { margin: -0.6rem 0 1.2rem; padding-left: 0.7rem; border-left: 2px solid currentColor; color: #9fb3ac; font-size: 0.82rem; }
   .end-card.breach .readback { color: #b89a9a; }
   .readback p { margin: 0; line-height: 1.6; }
+  .reply { margin: 0 0 1.1rem; padding: 0.55rem 0.7rem; border: 1px dashed #2f6a44; font-size: 0.82rem; line-height: 1.5; color: #c4d4ce; animation: reply-in 0.6s ease-out 2.5s both; }
+  .reply-head { margin: 0 0 0.3rem; letter-spacing: 0.1em; color: var(--slot-revealed-fg, #8ad0a0); }
+  .reply-meta { margin: 0; color: #7d8a86; }
+  .reply-body { margin: 0.35rem 0 0; white-space: pre-line; }
+  @keyframes reply-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .reply { animation: none; } }
   .manifest {
     max-height: 30vh;
     overflow-y: auto;
