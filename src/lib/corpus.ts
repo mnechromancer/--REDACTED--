@@ -170,6 +170,18 @@ export interface OverlayEntry {
    * audit. The four-state grammar's contradiction state survives; its cause changed.
    */
   contradicts_truth?: boolean;
+  /**
+   * The paperwork of a cited commit (sprint A — the citation slip): the records the
+   * accepted citation was drawn from, by designation, and the day it was filed. Set
+   * only on an AMBER commit; a propagated entry carries the day alone; a Quippy fill
+   * carries no source (no citation on file — the designed tell).
+   * Designations ONLY, never the span (owner's ruling 2026-12-21, decision A-5): which
+   * words the operator selected is their own work-product, and a kept span would carry
+   * a choice of theirs across 16:00. `log <field>` prints it.
+   */
+  citedIn?: string[];
+  /** the day (1-based) this entry was written — printed on its slip */
+  day?: number;
 }
 
 // ── Corpus container ───────────────────────────────────────────────────

@@ -12,11 +12,13 @@
     reachableFiles,
     collectionOf,
   } from './lib/game.svelte.ts';
-  import { ui, dismissQuippy, clearWorkspace } from './lib/ui.svelte.ts';
+  import { ui, dismissQuippy, clearWorkspace, morning, dismissMorning, runEnded } from './lib/ui.svelte.ts';
+  import { readSave, restore, writeSave, clearSave, resume, type Snapshot } from './lib/persist.svelte.ts';
   import { session, beginSession, resetSession } from './lib/session.svelte.ts';
   import { resetMail } from './lib/mail.svelte.ts';
   import AmberTerminal from './components/AmberTerminal.svelte';
   import QuippyPanel from './components/QuippyPanel.svelte';
+  import QuippyPeeker from './components/QuippyPeeker.svelte';
   import EndState from './components/EndState.svelte';
   import corpusData from '../static/corpus.json';
 
@@ -24,6 +26,42 @@
   resetSession(); // fresh run: back to the bootup screen, day 1, Quippy not yet met
   clearWorkspace(); // fresh run: no forged citations carried over
   resetMail(); // fresh run: nothing read
+
+  // The teletype's cursor (declared first: the screens below reset it).
+  let activeLine = $state(0);
+  let typedChars = $state(0);
+
+  // Save and resume (sprint A — persist.svelte.ts). A run found on this machine is
+  // OFFERED at the login, not silently restored: the operator chooses to resume it
+  // or to start a new term (which erases it). Nothing is written while the login
+  // screen is up, so looking at the offer costs nothing.
+  let saved = $state<Snapshot | null>(readSave());
+  let confirmErase = $state(false);
+
+  function resumeRun() {
+    if (saved && restore(saved)) resume.restored = true;
+    else clearSave(); // a save this build cannot read is not worth keeping
+    saved = null;
+    beginSession();
+  }
+
+  function newTerm() {
+    if (!confirmErase) {
+      confirmErase = true;
+      return;
+    }
+    clearSave();
+    saved = null;
+    confirmErase = false;
+    activeLine = 0;
+    typedChars = 0;
+  }
+
+  // Autosave: once the shift is live, every change to the stores is written through.
+  // writeSave reads all of them (snapshot), so this effect re-runs on any of them.
+  $effect(() => {
+    if (!session.booting) writeSave();
+  });
 
   // v3 (Phase 1): the day is the gate. The shelf (collection 'local') is always
   // reachable; inbound files mount when their day arrives. No seed file — the v2
@@ -48,7 +86,7 @@
   // Onboarding stays SHORT (slow introductions: it types slowly, but says little). AMBER
   // never names Quippy here (§0.2). A blank-text line is a spacer (a typed pause).
   type BootTone = 'sys' | 'post' | 'warn' | 'brief' | 'cmd' | 'cmdhot' | 'prompt';
-  const bootLines: { tone: BootTone; text: string }[] = [
+  const loginLines: { tone: BootTone; text: string }[] = [
     { tone: 'sys', text: 'AMBER  ·  ARCHIVE MANAGEMENT & BATCH ENTRY RESOURCE  ·  rev 4.1' },
     { tone: 'sys', text: 'SITE-81C — REGIONAL RECORDS SATELLITE — RECEIVING STATION' },
     { tone: 'sys', text: '' },
@@ -70,6 +108,78 @@
     { tone: 'prompt', text: 'Shift runs 0400 to 1600. Read your mail, then begin.' },
   ];
 
+  // The same teletype prints three screens: the login (a new run), the warm restart
+  // (a run found on this machine), and the 04:00 report each morning. The morning
+  // used to be four log lines above the prompt; the turnover is the game's central
+  // rule, so it gets a screen — the cancellation confirmed, the ledger confirmed,
+  // the new reel mounted — every day, in the machine's own diagnostics.
+  const dots = (label: string, value: string) => `${label} ${'.'.repeat(Math.max(3, 33 - label.length))} ${value}`;
+
+  const resumeLines = $derived<{ tone: BootTone; text: string }[]>(
+    saved
+      ? [
+          { tone: 'sys', text: 'AMBER  ·  ARCHIVE MANAGEMENT & BATCH ENTRY RESOURCE  ·  rev 4.1' },
+          { tone: 'sys', text: 'SITE-81C — REGIONAL RECORDS SATELLITE — RECEIVING STATION' },
+          { tone: 'sys', text: '' },
+          { tone: 'warn', text: 'TERMINAL RESTART — line dropped mid-shift' },
+          { tone: 'post', text: dots('session core', `RECOVERED   day ${saved.session.day}`) },
+          { tone: 'post', text: dots('citation ledger', `${Object.keys(saved.overlay ?? {}).length} reconstruction(s) on file`) },
+          { tone: 'post', text: dots('working annotation', 'intact until 1600') },
+          { tone: 'sys', text: '' },
+          { tone: 'prompt', text: 'The shift in progress is held on this terminal.' },
+        ]
+      : [],
+  );
+
+  const morningLines = $derived.by<{ tone: BootTone; text: string }[]>(() => {
+    const r = morning.report;
+    if (!r) return [];
+    const lines: { tone: BootTone; text: string }[] = [
+      { tone: 'sys', text: `SITE-81C — RECEIVING STATION — DAY ${r.day} — 0400` },
+      { tone: 'sys', text: '' },
+      { tone: 'post', text: dots('1600 cancellation', 'COMPLETE') },
+      { tone: 'post', text: dots('working annotation', `${r.notesDestroyed} line(s) destroyed`) },
+      { tone: 'post', text: dots('citation workspace', `${r.stakesCleared} staked span(s) destroyed`) },
+      { tone: 'post', text: dots('terminal log, command recall', 'destroyed') },
+      { tone: 'post', text: dots('citation ledger', `${r.onFile} reconstruction(s) ON FILE`) },
+      { tone: 'post', text: dots('consignment reel, 0400', r.arrived ? `mounted  (${r.arrived} new · ${r.mounted} in all)` : `no new holdings  (${r.mounted} in all)`) },
+    ];
+    for (const c of r.recopied) {
+      lines.push({ tone: 'post', text: dots(c.item, `copy differs from yesterday · ${c.sections} section(s) now legible`) });
+    }
+    lines.push({ tone: 'warn', text: dots('return channel to sender', 'NO CARRIER') });
+    lines.push({ tone: 'post', text: dots('message file', r.mailWaiting ? `${r.mailWaiting} new` : 'nothing new') });
+    lines.push({ tone: 'sys', text: '' });
+    lines.push({ tone: 'prompt', text: 'Shift runs 0400 to 1600.' });
+    return lines;
+  });
+
+  type Screen = 'login' | 'resume' | 'morning' | null;
+  const screen = $derived<Screen>(
+    session.booting ? (saved ? 'resume' : 'login') : morning.report ? 'morning' : null,
+  );
+  const bootLines = $derived(
+    screen === 'resume' ? resumeLines : screen === 'morning' ? morningLines : loginLines,
+  );
+  // A new screen types from its first line.
+  let lastScreen: Screen = null;
+  $effect.pre(() => {
+    if (screen !== lastScreen) {
+      lastScreen = screen;
+      if (screen) {
+        activeLine = 0;
+        typedChars = 0;
+      }
+    }
+  });
+
+  /** Enter / the primary button on whichever screen is up. */
+  function proceed() {
+    if (screen === 'resume') resumeRun();
+    else if (screen === 'morning') dismissMorning();
+    else beginSession();
+  }
+
   // Typewriter cadence. Characters type fast; a beat is held between lines. POST/sys
   // lines feel mechanical; the briefing is the same speed (a teletype doesn't slow for
   // prose). Tuned so the whole sequence runs a few seconds, skippable (see skipBoot).
@@ -78,15 +188,13 @@
 
   // How many characters of each line are currently revealed (the typing cursor walks
   // line by line). `typed` is per-line; `activeLine` is the line being typed now.
-  let activeLine = $state(0);
-  let typedChars = $state(0);
   const bootDone = $derived(activeLine >= bootLines.length);
 
   // Drive the typewriter: reveal one char per CHAR_MS; at a line's end, pause then move
   // to the next. A blank line is an instant beat. Cleared if the player skips.
   let typer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
-    if (!session.booting || bootDone) return;
+    if (!screen || bootDone) return;
     const line = bootLines[activeLine];
     const full = line.text;
     if (typedChars < full.length) {
@@ -135,24 +243,33 @@
   // internally instead (AmberTerminal's file/Concordance panes). The boot screen
   // keeps its own (potentially taller) flow, so this only toggles once boot ends.
   $effect(() => {
-    document.body.classList.toggle('session-active', !session.booting);
+    document.body.classList.toggle('session-active', !screen);
   });
+
+  const ended = $derived(runEnded());
 
   function onWindowKey(e: KeyboardEvent) {
     // During boot: any key skips the type-out; once done, Enter/Space begins the shift.
     // This is the first thing that teaches the player AMBER answers to the keyboard.
-    if (session.booting) {
+    if (screen) {
+      // A focused button answers its own Enter/Space (the erase control must not
+      // be reachable by the key that resumes).
+      // The ENTER that ran `end` on the command line reaches this handler with the
+      // morning screen already up. It belongs to the command, not to the screen —
+      // none of these screens has an input, so a keystroke from one is never theirs.
+      if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
+      if (bootDone && (e.target as HTMLElement | null)?.tagName === 'BUTTON') return;
       if (!bootDone) {
         e.preventDefault();
         skipBoot();
       } else if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        beginSession();
+        proceed();
       }
       return;
     }
     // Esc always dismisses Quippy — refusal is one keystroke away (§7.3).
-    if (e.key === 'Escape' && ui.mode === 'quippy') {
+    if (e.key === 'Escape' && ui.mode === 'quippy' && !ended) {
       e.preventDefault();
       dismissQuippy();
     }
@@ -161,7 +278,7 @@
 
 <svelte:window onkeydown={onWindowKey} />
 
-{#if session.booting}
+{#if screen}
   <!-- The whole screen reacts to a keypress: while typing, any key SKIPS to the end;
        once done, Enter begins the shift (handled on the window, below). Click anywhere
        does the same (mouse is a quiet fallback). This is also the first lesson that
@@ -178,8 +295,16 @@
       {#if bootDone}
         <div class="boot-ready">
           <span class="ready-prompt">amber login: archivist-temp —</span>
-          <button class="boot-begin" onclick={beginSession}>▶ BEGIN SHIFT</button>
-          <span class="ready-hint">[ press ENTER ]</span>
+          {#if screen === 'resume'}
+            <button class="boot-begin" onclick={proceed}>▶ RESUME SHIFT · DAY {saved?.session.day}</button>
+            <span class="ready-hint">[ press ENTER ]</span>
+            <button class="boot-erase" class:armed={confirmErase} onclick={newTerm}>
+              {confirmErase ? 'this erases the held run. select again to confirm.' : 'begin a new term instead'}
+            </button>
+          {:else}
+            <button class="boot-begin" onclick={proceed}>▶ BEGIN SHIFT</button>
+            <span class="ready-hint">[ press ENTER ]</span>
+          {/if}
         </div>
       {:else}
         <button type="button" class="boot-skip" onclick={skipBoot}>type-out in progress · press any key to skip</button>
@@ -187,14 +312,18 @@
     </div>
   </main>
 {:else}
-  <main class="session">
+  <!-- Behind an ending the terminal is inert and the overlay is gone: the run is
+       over, and nothing under the panel may keep answering the keyboard. -->
+  <main class="session" inert={ended}>
     <AmberTerminal files={visibleFiles} order={visibleOrder} />
   </main>
 
   <!-- Quippy overlay: visible only in mode 'quippy', sitting over AMBER. The
        first-contact introduction (vs the recurring greeting) is chosen inside the
        panel from ui.quippyReason, set on its uninvited entrance (§3.3). -->
-  <QuippyPanel files={visibleFiles} />
+  {#if !ended}<QuippyPanel files={visibleFiles} />{/if}
+  <!-- Quippy between entrances: at the corner of the glass, reacting. -->
+  <QuippyPeeker />
 
   <!-- The ending, read from provenance: loop-broken (true) or breach. -->
   <EndState />
@@ -316,6 +445,19 @@
     cursor: pointer;
     text-transform: uppercase;
   }
+  .boot-erase {
+    margin-left: auto;
+    background: none;
+    border: 0;
+    border-bottom: 1px dotted var(--amber-fg-faint, #5a4720);
+    padding: 0.1rem 0;
+    font: inherit;
+    font-size: 0.95rem;
+    color: var(--amber-fg-faint, #5a4720);
+    cursor: pointer;
+  }
+  .boot-erase:hover, .boot-erase:focus-visible { color: var(--amber-fg-dim, #8a6a2c); }
+  .boot-erase.armed { color: var(--amber-red, #e85d5d); border-bottom-color: var(--amber-red, #e85d5d); }
   .boot-begin:hover { border-color: var(--amber-fg, #e8b24d); color: #ffd27a; box-shadow: 0 0 14px var(--amber-glow, rgba(232,178,77,0.16)); }
   @keyframes boot-in {
     0% { opacity: 0; }

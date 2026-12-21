@@ -9,6 +9,17 @@
   import { endState } from '../lib/game.svelte.ts';
 
   import { session } from '../lib/session.svelte.ts';
+  import { manifestLines } from '../lib/os.ts';
+  import { clearSave } from '../lib/persist.svelte.ts';
+  import { runEnded } from '../lib/ui.svelte.ts';
+
+
+  // A new shift erases the held run first — otherwise the reload would offer to
+  // resume the run that just ended.
+  function newShift() {
+    clearSave();
+    location.reload();
+  }
 
   const e = $derived(endState());
   // The true ending waits for the transmittal: a complete board is not the end of
@@ -18,9 +29,11 @@
   // breach (bible §5 — every other outcome is one). It is told differently from the
   // exposure breach: nothing went soft; the record went out whole, which is worse.
   const assistedClose = $derived(e.outcome === 'playing' && session.transmitted);
-  const showing = $derived(
-    e.outcome === 'breach' || assistedClose || (e.outcome === 'loop-broken' && session.transmitted),
-  );
+  const showing = $derived(runEnded(e));
+
+  // The true ending prints the transmittal manifest (sprint A): every field with
+  // the citation it went out on. The run read back as the record of the work.
+  const manifest = $derived(showing && e.outcome === 'loop-broken' ? manifestLines() : []);
 </script>
 
 {#if showing}
@@ -61,7 +74,14 @@
           The site does not log what happens next.
         </p>
       {/if}
-      <button class="restart" onclick={() => location.reload()}>↺ NEW SHIFT</button>
+      {#if manifest.length}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+        <div class="manifest" tabindex="0" role="region" aria-label="transmittal manifest">
+          <p class="manifest-head">TRANSMITTAL MANIFEST — {manifest.length} field(s), each on its citation</p>
+          {#each manifest as m, i (i)}<p class="manifest-line">{m}</p>{/each}
+        </div>
+      {/if}
+      <button class="restart" onclick={newShift}>↺ NEW SHIFT</button>
     </div>
   </div>
 {/if}
@@ -105,6 +125,19 @@
   .end-card.breach .line { color: #d8c4c4; }
   .sub { margin: 0 0 1.5rem; line-height: 1.6; color: #7d8a86; font-size: 0.82rem; }
   .end-card.breach .sub { color: #9a8080; }
+  .manifest {
+    max-height: 30vh;
+    overflow-y: auto;
+    margin: 0.8rem 0 1rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid currentColor;
+    text-align: left;
+    font-size: 0.82em;
+    line-height: 1.35;
+    opacity: 0.9;
+  }
+  .manifest-head { margin: 0 0 0.35rem; letter-spacing: 0.08em; }
+  .manifest-line { margin: 0; white-space: pre-wrap; }
   .restart {
     padding: 0.5rem 1.1rem;
     background: linear-gradient(#10302b, #0a201d);

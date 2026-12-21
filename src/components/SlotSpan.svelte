@@ -9,6 +9,7 @@
   // targets. The active span is outlined so the keyboard cursor is always visible.
   import { resolveSlot, overlay } from '../lib/game.svelte.ts';
   import { ui, focusSpan } from '../lib/ui.svelte.ts';
+  import { nudge } from '../lib/ui.svelte.ts';
 
   let { ref }: { ref: string } = $props();
 
@@ -73,6 +74,7 @@
   class:active
   class:held
   class:solve-flash={solveFlash}
+  class:eyed={nudge.ref === ref && slot.state === 'redacted'}
   role="button"
   tabindex="0"
   aria-current={active ? 'true' : undefined}
@@ -97,6 +99,24 @@
 </span>
 
 <style>
+  /* Quippy is eyeing this blank (a live nudge): its violet over AMBER's bar, with a
+     sparkle — the one place its colour touches the record without a fill. */
+  .slot.eyed .bar {
+    box-shadow: 0 0 0 2px #b88ce6, 0 0 16px 3px rgba(184, 140, 230, 0.75);
+    animation: eyed 1.1s ease-in-out infinite;
+    position: relative;
+  }
+  .slot.eyed::after {
+    content: '✦';
+    color: #e2ccff;
+    margin-left: 0.25ch;
+    text-shadow: 0 0 8px #b88ce6;
+    animation: twinkle 0.9s steps(2, end) infinite;
+  }
+  @keyframes eyed { 0%, 100% { filter: none; } 50% { filter: hue-rotate(250deg) brightness(1.25); } }
+  @keyframes twinkle { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .slot.eyed .bar, .slot.eyed::after { animation: none; } }
+
   /* Slots sit in running prose as discrete fields the archivist fills. In CLI
      idiom they read as inline bracketed tokens rather than rounded GUI chips. */
   .slot {

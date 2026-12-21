@@ -193,9 +193,16 @@ export const STRUGGLE_REJECTS = 2;
 
 /** Quippy over a field AMBER keeps refusing, by band. Calm; certain; it has the word. */
 export const QUIPPY_STRUGGLE: Record<Exclude<QuippyBand, 'post-breach'>, string> = {
-  low: "It's turned you away twice on that one. It does that — it would rather be right than finished. I have the word. One click, and you needn't argue with it again.",
-  mid: "Twice now, and over a single field. I wouldn't sit there being refused by a machine that old. Let me set it — we'll be on the next one before it has finished its error code.",
-  high: "It keeps saying no to a word you and I both have. Leave it be. I'll put it the way ours reads, and the old machine can keep its objections.",
+  // Voice ruling 2026-12-21 (owner): the bright office helper. Low is chirpy and
+  // eager, an assistant delighted to be of use; the brightness holds through mid and
+  // high while what it SAYS turns ("we", then "ours") — the cheer is the mask, and the
+  // bands take it off. It never claims "one click" here: on an uninvited entrance the
+  // word is held back, so it is a look and then a fill.
+  // Owner's note 2026-12-21: short and plain. A popup, not a monologue — no
+  // clause-stacking, no literary verbs, nothing a real assistant widget wouldn't say.
+  low: "Twice! Ugh. I know that one. Want it?",
+  mid: "Still stuck? I can just do it. We'd be done by now.",
+  high: "It said no again. Doesn't matter. We know the word.",
 };
 
 /**
@@ -206,7 +213,7 @@ export const QUIPPY_STRUGGLE: Record<Exclude<QuippyBand, 'post-breach'>, string>
  */
 export function quippyGreeting(band: QuippyBand, hasLure: boolean): string {
   if (band === 'mid' && !hasLure) {
-    return "I tidied the order while you were reading. We'll get through this faster together, I think.";
+    return "I tidied up a bit. We're quicker together!";
   }
   return QUIPPY_GREETING[band];
 }
@@ -242,8 +249,8 @@ export function quippyMorningDue(): boolean {
 export function quippyMorningLine(): string {
   const kept = rememberedCommit();
   if (!kept) {
-    return "Good morning. The old machine has lost yesterday — your notes, your place, the lot. I haven't lost a thing.";
+    return "Morning! AMBER forgot yesterday. I didn't!";
   }
   const where = kept.item.replace(/^SCP-41B-/, '');
-  return `Good morning. “${kept.value}” — you put that in ${where} yesterday, by hand; I watched you find it. The old machine has no idea you were ever here. I do.`;
+  return `Morning! You typed “${kept.value}” in ${where} yesterday. AMBER forgot. I didn't!`;
 }

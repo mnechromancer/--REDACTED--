@@ -200,6 +200,17 @@ export function unreadCount(): number {
   return deliveredMail().filter((m) => !readIds.has(m.id)).length;
 }
 
+/** The read set, for the save (persist.svelte.ts). */
+export function readMailIds(): string[] {
+  return [...readIds];
+}
+
+/** Put a saved read set back. Ids no longer in the mailbox are dropped. */
+export function restoreMailRead(ids: readonly string[]): void {
+  readIds.clear();
+  for (const id of ids) if (MAILBOX.some((m) => m.id === id)) readIds.add(id);
+}
+
 /** Fresh run: nothing read. (Mail itself is static content, not run state.) */
 export function resetMail(): void {
   readIds.clear();

@@ -21,9 +21,11 @@ import {
   dayOf,
   collectionOf,
   classLabel,
+  visibleAnchorIds,
+  anchorOf,
 } from './game.svelte.ts';
 import { session } from './session.svelte.ts';
-import type { ScpFile } from './corpus.ts';
+import type { ScpFile, OverlayEntry } from './corpus.ts';
 
 // ── Shared derivations ──────────────────────────────────────────────────────
 
@@ -221,5 +223,172 @@ export function verifyLines(): string[] {
   }
 
   lines.push(`QC — ${cleared} of ${scheduled} record(s) cleared for transmittal`);
+  return lines;
+}
+
+// ── docket — the consignment as a worksheet (sprint A) ──────────────────────
+// Every mounted record, its fields, and each field's STATE. It prints what the
+// header tally and `verify` already count, one row per field, so the operator
+// stops carrying the list in their head. The honesty contract holds: a state, never
+// a source — nothing here says where a word is grounded, and no word is printed at
+// all (the pane and the ledger already show restored values; the docket is the
+// to-do list, not the answer sheet). A field inside a sealed section is not on
+// screen, so it is not on the docket either — the row count of a withheld section
+// is not AMBER's to disclose.
+
+type FieldState = 'OUTSTANDING' | 'RESTORED' | 'RESTORED · NO CITATION ON FILE' | 'STRUCK · RE-DERIVE';
+
+function fieldState(ref: string): FieldState {
+  const s = resolveSlot(ref);
+  if (s.state === 'redacted') return 'OUTSTANDING';
+  if (s.state === 'truth-contradiction') return 'STRUCK · RE-DERIVE';
+  return s.via === 'quippy' ? 'RESTORED · NO CITATION ON FILE' : 'RESTORED';
+}
+
+function docketRows(file: ScpFile): { ref: string; label: string; state: FieldState }[] {
+  const onScreen = file.sealed ? visibleAnchorIds(file) : null;
+  return file.anchors
+    .filter((a) => !onScreen || onScreen.has(a.id))
+    .map((a) => {
+      const ref = makeRef(file.item, a.id);
+      return { ref, label: `#${a.id} ${a.slot_type}`, state: fieldState(ref) };
+    });
+}
+
+/** Resolve a designation typed in any case against the mounted inbound records. */
+function mountedByName(arg: string): ScpFile | undefined {
+  const up = arg.trim().toUpperCase();
+  return mountedInbound().find((f) => f.item.toUpperCase() === up);
+}
+
+/**
+ * `docket` — the worksheet. Bare: every mounted consignment by day; a record with
+ * nothing left folds to one line. `docket <record>` prints that record's rows in
+ * full. Returns null for a designation that is not a mounted consignment record.
+ */
+export function docketLines(arg = ''): string[] | null {
+  const a = arg.trim();
+  if (a) {
+    const file = mountedByName(a);
+    if (!file) return null;
+    const rows = docketRows(file);
+    const left = rows.filter((r) => r.state !== 'RESTORED').length;
+    const lines = [`DOCKET — ${file.item} — ${rows.length} field(s), ${left} requiring work`];
+    for (const r of rows) lines.push(`  ${r.label.padEnd(14, ' ')} ${r.state}`);
+    if (file.entity_self) lines.push('  NOT SCHEDULED FOR TRANSMITTAL');
+    return lines;
+  }
+
+  const mounted = mountedInbound();
+  const all = mounted.filter((f) => !f.entity_self).flatMap(docketRows);
+  const left = all.filter((r) => r.state !== 'RESTORED').length;
+  const lines = [`DOCKET — DAY ${session.day} — ${all.length} scheduled field(s), ${left} requiring work`];
+  const days = [...new Set(mounted.map(dayOf))].sort((x, y) => x - y);
+  for (const d of days) {
+    lines.push(`CONSIGNMENT — DAY ${d}`);
+    for (const f of mounted.filter((m) => dayOf(m) === d)) {
+      const rows = docketRows(f);
+      const open = rows.filter((r) => r.state !== 'RESTORED');
+      if (f.entity_self) {
+        lines.push(`  ${f.item} · NOT SCHEDULED FOR TRANSMITTAL`);
+        continue;
+      }
+      if (open.length === 0) {
+        lines.push(`  ${f.item} · ${rows.length}/${rows.length} · CLEARED`);
+        continue;
+      }
+      lines.push(`  ${f.item} · ${rows.length - open.length}/${rows.length}`);
+      for (const r of rows) lines.push(`    ${r.label.padEnd(14, ' ')} ${r.state}`);
+    }
+  }
+  return lines;
+}
+
+// ── The citation slip (sprint A) ────────────────────────────────────────────
+// `log <field>` prints one ledger entry as a slip: the word, how it was filed, the
+// day, and the record(s) it was cited from. The slip names the source record and
+// stops there: the span the operator selected is their work-product and is not kept
+// (decision A-5). Naming the record tells them nothing the concordance would not.
+
+function filedAs(o: OverlayEntry): string {
+  if (o.via === 'quippy') return 'NO CITATION ON FILE';
+  if (o.source === 'propagated') return `ANNEX OF ${o.caused_by ?? '[UNRECORDED]'}`;
+  return 'CITED COMMIT';
+}
+
+function slipFor(ref: string): string[] {
+  const o = overlay[ref];
+  if (!o) return [`  ${ref} — no reconstruction on file.`];
+  const lines = [
+    `CITATION SLIP — ${ref} (${anchorOf(ref).slot_type})`,
+    `  WORD ...... 「${o.value}」${o.contradicts_truth ? ' · DISAGREES WITH RECORD' : ''}`,
+    `  FILED ..... ${o.day ? `DAY ${o.day} · ` : ''}${filedAs(o)}`,
+  ];
+  if (o.via !== 'quippy' && o.source === 'inserted') {
+    const from = o.citedIn ?? [];
+    lines.push(`  SOURCE .... ${from.length ? from.join(' · ') : 'not recorded'}`);
+  }
+  return lines;
+}
+
+/**
+ * `log <field|record>` — the slip(s). `arg` is a full field reference
+ * (`SCP-41B-101#a1`), a bare field id resolved against the open record (`a1`, `#a1`),
+ * or a record designation (every entry on file for it). Null when it names nothing.
+ */
+export function slipLines(arg: string, activeFile: string | null): string[] | null {
+  const a = arg.trim();
+  const refs = allRefs();
+  const up = a.toUpperCase();
+  let hit = refs.filter((r) => r.toUpperCase() === up);
+  if (hit.length === 0 && activeFile && /^#?[\w-]+$/.test(a)) {
+    const local = makeRef(activeFile, a.replace(/^#/, '')).toUpperCase();
+    hit = refs.filter((r) => r.toUpperCase() === local);
+  }
+  if (hit.length === 0) {
+    hit = refs.filter((r) => r.slice(0, r.indexOf('#')).toUpperCase() === up && overlay[r]);
+    const file = Object.values(corpus).find((f) => f.item.toUpperCase() === up);
+    if (!file || dayOf(file) > session.day) return null;
+    if (hit.length === 0) return [`PROVENANCE LEDGER — ${file.item} — no reconstructions on file`];
+  }
+  return hit.flatMap(slipFor);
+}
+
+/**
+ * The transmittal manifest — every scheduled field's slip on one line, in corpus
+ * order. Printed by the true ending: the run read back as the record of what the
+ * operator did. Fields with nothing on file are omitted (a manifest lists what went).
+ */
+export function manifestLines(): string[] {
+  const lines: string[] = [];
+  for (const file of Object.values(corpus)) {
+    if (file.entity_self) continue;
+    for (const a of file.anchors) {
+      const ref = makeRef(file.item, a.id);
+      const o = overlay[ref];
+      if (!o) continue;
+      const src =
+        o.via === 'quippy'
+          ? 'NO CITATION ON FILE'
+          : o.source === 'propagated'
+            ? `ANNEX OF ${o.caused_by ?? '[UNRECORDED]'}`
+            : (o.citedIn ?? []).join(' + ') || 'CITED COMMIT';
+      lines.push(`${ref} · 「${o.value}」 · ${o.day ? `DAY ${o.day} · ` : ''}${src}`);
+    }
+  }
+  return lines;
+}
+
+// ── notes — the scratchpad, shown where it was written (sprint A) ───────────
+
+/** `notes` — every scratchpad line beside the record it was written on. */
+export function notesLines(): string[] {
+  if (session.notes.length === 0) {
+    return ['NOTES — empty. `note <text>` adds a line. notes do not survive 16:00.'];
+  }
+  const lines = [`NOTES — ${session.notes.length} line(s), destroyed at 16:00:`];
+  session.notes.forEach((n, i) => {
+    lines.push(`  ${i + 1}. ${(session.noteAt[i] ?? '—').padEnd(12, ' ')} ${n}`);
+  });
   return lines;
 }

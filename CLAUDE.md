@@ -33,8 +33,8 @@ Svelte 5 (runes) + Vite + TypeScript. A repo, not a single-file artifact. Persis
 IndexedDB (`idb`) + localStorage. **Already scaffolded and built** — pipeline, viewer,
 forged-citation engine (citation workspace + pinned PREPARE/INITIATE unredaction),
 propagation, exposure/lures/taint, breaches, endings, 80s AMBER register, the Phase-3
-OS surface (concordance/diff/man/ls/status/log/verify); 223 tests
-green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
+OS surface (concordance/diff/man/ls/status/log/verify), save/resume
+(`persist.svelte.ts`, localStorage); 325 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
 `npm run test`. Do **not** re-scaffold. Deploys to GitHub Pages on push to `main`
 (`.github/workflows/deploy.yml` — rebuilds corpus, tests gate the publish). Obsidian
 authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).
@@ -93,10 +93,15 @@ case-insensitive commit, one-screen terminal, Pages deploy) + Phase 3 (the OS:
 gate-identical matching, `xref <n>` jump-and-forge — `diff`; `man quippy` = no entry;
 struck slots show only the struck lie; 223 tests. Standing subagent definitions landed
 in `.claude/agents/` — `agents.md` §6).
-**Next: Phase 4** — context-puzzle content: day 2–3 batches, the directory-discrepancy
-puzzle, winnable inference slots, patterns 2–6 (`reset_v3_intake.md` §6), registry seeds.
-Then: Phase 5 Quippy's widening (ghost-text, summarize, batch
-fill, wipe-memory); Phase 6 the `map` graph; Phase 7 reference corruption. Each phase ends
+**Also done:** Phase 4 (2026-07 — day 2–3 batches `201–205`/`301–307`, winnable
+inference slots, 23 scheduled fields; `sprint_04_content.md`), the 2026-12 blind-playtest
+fixes (sealed self-file, Quippy's uninvited returns, the ending at `end`), and
+**sprint A — the floor** (`planning/sprint_a_floor.md`): save/resume across a reload,
+command recall + Tab completion, `docket`, citation slips (`log <field>`, the ending's
+manifest), notes shown on their record, the 04:00 report.
+**Next: Phase 5** — Quippy's widening (ghost-text, summarize, batch fill, wipe-memory),
+re-aimed by the next-phase plan (sprint B: it offers what the player is missing). Then
+Phase 6 the `map` graph; Phase 7 reference corruption. Each phase ends
 playable.
 
 ## Collaborator

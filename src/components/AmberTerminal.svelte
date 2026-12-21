@@ -12,7 +12,9 @@
   import { renderedLines } from '../lib/renderedText.ts';
   import { diffRecords, type DiffRow } from '../lib/diffRecords.ts';
   import { manPage, manIndex } from '../lib/manpages.ts';
-  import { lsLines, statusLines, ledgerLines, verifyLines } from '../lib/os.ts';
+  import { lsLines, statusLines, ledgerLines, verifyLines, docketLines, slipLines, notesLines } from '../lib/os.ts';
+  import { complete } from '../lib/complete.ts';
+  import { resume } from '../lib/persist.svelte.ts';
   import {
     ui,
     terminal,
@@ -30,6 +32,9 @@
     xrefLinksOf,
     endShift,
     prepare,
+    history,
+    pushHistory,
+    runEnded,
   } from '../lib/ui.svelte.ts';
   import { session, addNote } from '../lib/session.svelte.ts';
   import { deliveredMail, isRead, markRead, unreadCount, type MailMessage } from '../lib/mail.svelte.ts';
@@ -70,7 +75,13 @@
   let announced = $state(false);
   $effect(() => {
     if (!ui.activeFile && order.length > 0 && corpus[order[0]]) openFile(order[0]);
-    if (!announced && files.length > 0) {
+    if (!announced && files.length > 0 && resume.restored) {
+      // A restored run comes back with its own log; the first-mount listing would be
+      // a second welcome. One line states what happened, in the machine's terms.
+      announced = true;
+      resume.restored = false;
+      log(`TERMINAL RESTART — session recovered. DAY ${session.day}. working annotation intact until 1600.`, 'system');
+    } else if (!announced && files.length > 0) {
       announced = true;
       const inbound = files.filter((f) => collectionOf(f) === 'inbound').map((f) => f.item);
       const shelf = files.filter((f) => collectionOf(f) === 'local').map((f) => f.item);
@@ -240,16 +251,14 @@
   function runNote(arg: string) {
     const a = arg.trim();
     if (!a) {
-      if (session.notes.length === 0) {
-        log('NOTES — empty. `note <text>` to add a line. Notes do not survive 16:00.', 'system');
-        return;
-      }
-      log(`NOTES — ${session.notes.length} line(s), destroyed at 16:00:`, 'system');
-      session.notes.forEach((n, i) => log(`  ${i + 1}. ${n}`, 'echo'));
+      for (const l of notesLines()) log(l, 'system');
       return;
     }
-    addNote(a);
-    log(`noted (${session.notes.length} line(s) — erased at 16:00).`, 'echo');
+    // A note is written ON the record that is open — it shows in that record's
+    // margin until 16:00 takes it (a message or a diff on screen is not a record).
+    const on = mailView || diffView ? null : ui.activeFile;
+    addNote(a, on);
+    log(`noted${on ? ` on ${on}` : ''} (${session.notes.length} line(s) — erased at 16:00).`, 'echo');
   }
 
   // Forge a citation from the live pane selection into the citation workspace (the
@@ -334,9 +343,51 @@
     log(`DIFF ${ids[0]} · ${ids[1]} on screen — differences marked. ESC or any navigation returns to the record.`, 'system');
   }
 
+  // ── Command recall and completion (sprint A) ──────────────────────────────
+  // ↑/↓ walk the shift's typed lines (ui.history — work-product, gone at 16:00).
+  // Tab completes a command name or a designation `ls` would list, nothing else
+  // (complete.ts states the contract). An ambiguous prefix prints its candidates.
+  let histAt = $state<number | null>(null);
+  let draft = '';
+
+  function recall(dir: -1 | 1) {
+    const n = history.lines.length;
+    if (n === 0) return;
+    if (histAt === null) {
+      if (dir === 1) return;
+      draft = command;
+      histAt = n - 1;
+    } else {
+      const next = histAt + dir;
+      if (next < 0) return;
+      if (next >= n) {
+        histAt = null;
+        command = draft;
+        return;
+      }
+      histAt = next;
+    }
+    command = history.lines[histAt];
+  }
+
+  function runComplete() {
+    const holdings = order.filter((id) => isReachable(id));
+    const consignment = files.filter((f) => collectionOf(f) === 'inbound').map((f) => f.item);
+    const c = complete(command, holdings, consignment, manIndex());
+    command = c.line;
+    if (c.options.length > 1) log(`  ${c.options.join(' · ')}`, 'system');
+  }
+
   function runCommand(raw: string) {
     const line = raw.trim();
-    if (!line) return;
+    histAt = null;
+    if (!line) {
+      // ENTER on an empty line with prose selected in the pane stakes it — the
+      // selection verb without leaving the line (`man cite`).
+      if (currentSelection()) runForge();
+      return;
+    }
+    pushHistory(line);
     log(`amber> ${line}`, 'echo');
     const [cmd, ...rest] = line.split(/\s+/);
     const arg = rest.join(' ');
@@ -394,8 +445,25 @@
       case 'status':
         for (const line of statusLines()) log(line, 'system');
         break;
-      case 'log':
-        for (const line of ledgerLines()) log(line, 'system');
+      case 'log': {
+        // Bare: the ledger. With a field or a record: its citation slip(s).
+        if (!arg.trim()) {
+          for (const line of ledgerLines()) log(line, 'system');
+          break;
+        }
+        const slips = slipLines(arg, ui.activeFile);
+        if (!slips) log(`log: no field or mounted record "${arg.trim()}".`, 'reject');
+        else for (const line of slips) log(line, 'system');
+        break;
+      }
+      case 'docket': {
+        const rows = docketLines(arg);
+        if (!rows) log(`docket: ${arg.trim().toUpperCase()} is not a mounted consignment record.`, 'reject');
+        else for (const line of rows) log(line, 'system');
+        break;
+      }
+      case 'notes':
+        for (const line of notesLines()) log(line, 'system');
         break;
       case 'verify':
         for (const line of verifyLines()) log(line, 'system');
@@ -435,10 +503,11 @@
         // rule (P3-8/P3-11): no AMBER string names the intruder — its verb still
         // dispatches below, undocumented (AMBER has no record of it); the violet
         // button is the entity's own chrome and carries its own discoverability.
-        log('COMMANDS — open <n|record> · next [doc] · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · status · log · verify · mail [n] · note [text] · end · prov · man [cmd] · help', 'system');
+        log('COMMANDS — open <n|record> · next [doc] · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · docket [record] · status · log [field] · verify · mail [n] · note [text] · notes · end · prov · man [cmd] · help', 'system');
         log('  man <cmd> holds the page for each command. bare man lists the pages on file.', 'system');
         log('  xref lists every reachable record carrying a word; xref <n> opens hit n and stakes its span. diff renders two records side by side.', 'system');
-        log('  ls lists the holdings. status reports the day. log is the reconstruction ledger. verify is transmittal QC.', 'system');
+        log('  ls lists the holdings. docket is the worksheet of fields. status reports the day. log is the reconstruction ledger; log <field> prints its slip. verify is transmittal QC.', 'system');
+        log('LINE — ↑ ↓ recall typed lines · TAB completes a command or a listed designation · ENTER on an empty line stakes selected text', 'system');
         log('KEYS — j/k step field · [ / ] step record · n next outstanding field · c forge citation', 'system');
         log('To restore a field: PREPARE UNREDACTION on it, then read anywhere and forge citations — the prepared field is pinned and cannot be knocked loose by browsing. Select which citations ground it, type the word, INITIATE. AMBER judges at commit. A cited commit costs nothing.', 'system');
         break;
@@ -453,6 +522,7 @@
     const t = e.target as HTMLElement;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
     if (typing) return;
+    if (runEnded()) return; // an ending is on screen — the hotkeys are over too
     // `/` or `:` puts the keyboard back on the command line from anywhere.
     if ((e.key === '/' || e.key === ':') && !e.ctrlKey && !e.metaKey && !e.altKey && ui.mode === 'amber') {
       e.preventDefault();
@@ -480,6 +550,11 @@
         e.preventDefault(); mailView = null; diffView = null; nextRedacted(); break;
       case 'c':
         e.preventDefault(); runForge(); break;
+      case 'Enter':
+        // A drag across the pane takes the keyboard off the line; ENTER stakes what
+        // was dragged there too (a focused button keeps its own ENTER).
+        if (t?.tagName !== 'BUTTON' && currentSelection()) { e.preventDefault(); runForge(); }
+        break;
       case 'Tab':
         e.preventDefault(); summonQuippy(); break;
       default:
@@ -601,12 +676,21 @@
         type="text"
         spellcheck="false"
         autocomplete="off"
-        placeholder="type a command — open · next · cite · xref · diff · man · help"
+        placeholder="type a command — open · next · cite · xref · docket · man · help"
         bind:value={command}
         bind:this={cmdEl}
         onkeydown={(e) => {
           if (e.key === 'Enter') runCommand(command);
-          else if (e.key === 'Escape' && (mailView || diffView)) {
+          else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            recall(-1);
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            recall(1);
+          } else if (e.key === 'Tab' && !e.shiftKey && command.trim()) {
+            e.preventDefault(); // an empty line keeps Tab as plain focus movement
+            runComplete();
+          } else if (e.key === 'Escape' && (mailView || diffView)) {
             // the full-pane views close on ESC from the line too (it holds focus now)
             mailView = null;
             diffView = null;
@@ -627,10 +711,11 @@
       <span class="leg"><b>cite</b></span>
       <span class="leg"><b>xref</b> <i>w</i></span>
       <span class="leg"><b>diff</b> <i>a b</i></span>
+      <span class="leg"><b>docket</b></span>
       <span class="leg"><b>man</b></span>
       <span class="leg"><b>mail</b></span>
       <span class="leg"><b>help</b></span>
-      <span class="leg keys">keys (off the line — <i>esc</i>): <i>j/k</i> field · <i>[ ]</i> record · <i>n</i> next field · <i>c</i> cite · <i>/</i> back to the line</span>
+      <span class="leg keys"><i>↑</i> recall · <i>tab</i> complete · keys (off the line — <i>esc</i>): <i>j/k</i> field · <i>[ ]</i> record · <i>n</i> next field · <i>c</i> cite · <i>/</i> back to the line</span>
     </div>
   </div>
 </section>
