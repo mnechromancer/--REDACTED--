@@ -51,7 +51,8 @@ operate. Everything here was checked against invariants 3 (AMBER never volunteer
 - ~~The Quippy voice read.~~ Ruled 2026-12-21: **the bright office helper**. Low band is
   chirpy and eager; the cheer holds through mid and high while the content turns ("we",
   then "ours"). The struggle, morning, held-word and no-lure mid lines are rewritten to
-  it. Sprint B's offers are written in it. Still the owner's: first-contact beats one to
+  it, then cut short and plain on the owner's note (a popup, not a monologue; no
+  clause-stacking, no literary verbs). Sprint B's offers are written the same way. Still the owner's: first-contact beats one to
   five are in the earlier calm register, and beat five's "One click" is true only on a
   summon.
 - A-5 above.

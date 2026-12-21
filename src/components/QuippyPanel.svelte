@@ -190,7 +190,7 @@
         </div>
         <div class="q-suggestions">
           <button type="button" class="q-cand" onclick={() => (shown = true)}>
-            <span class="ctext">I've got it right here!</span>
+            <span class="ctext">Got it!</span>
             <span class="oneclick" aria-hidden="true">show me ▸</span>
           </button>
         </div>
