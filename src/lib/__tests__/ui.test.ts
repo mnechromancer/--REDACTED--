@@ -339,3 +339,23 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     expect(overlay[F1_A1]).toMatchObject({ value: 'alpha', via: 'amber' });
   });
 });
+
+describe('first contact and a prior summon (2026-12 playtest)', () => {
+  it('a player who summoned Quippy has met it — the next commit does not re-introduce it', () => {
+    summonQuippy();
+    expect(session.quippyMet).toBe(true);
+    expect(session.quippyMetDay).toBe(session.day);
+    dismissQuippy();
+    noteHonestCommit(makeRef('SCP-41B-001', 'a1'));
+    expect(ui.mode).toBe('amber'); // no uninvited "you won't have met me yet"
+  });
+
+  it("the first pitch never falls back onto the self-file while another blank stands", () => {
+    openFile('SCP-41B-001');
+    const solved = makeRef('SCP-41B-001', 'a1');
+    insert(solved, 'alpha', 'amber');
+    noteHonestCommit(solved);
+    expect(ui.mode).toBe('quippy');
+    expect(ui.activeFile).not.toBe('SCP-41B-000');
+  });
+});

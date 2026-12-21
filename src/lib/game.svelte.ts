@@ -262,6 +262,12 @@ export function isUngroundable(ref: string): boolean {
  * Distinct grounding spans are de-duplicated by (item, lowercased text) so the same
  * span staked twice can't inflate an inference meter.
  */
+/** The form a typed word and a truth are compared in: trimmed, case-folded, inner
+ * whitespace collapsed, one leading article dropped. Never used for grounding. */
+export function recallKey(word: string): string {
+  return word.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(?:the|an|a) (?=\S)/, '');
+}
+
 export function commitWithCitations(
   ref: string,
   value: string,
@@ -271,7 +277,12 @@ export function commitWithCitations(
   const anchor = anchorOf(ref);
   // Single-word primitive: the only correct value is the truth word, matched
   // case-insensitively (recall, not a spelling drill — see the doc comment above).
-  if (value.trim().toLowerCase() !== anchor.truth.trim().toLowerCase()) {
+  // A leading article is not part of the recall either (playtest 2026-12: "Sixth
+  // Gallery" was refused where the held phrase is "the Sixth Gallery", with nothing
+  // on screen to say why — the bar is fixed-width by design). The comparison drops
+  // one leading the/a/an from BOTH sides; the committed value is still the authored
+  // truth, and grounding is still judged against the authored phrase.
+  if (recallKey(value) !== recallKey(anchor.truth)) {
     return { ok: false, reason: 'wrong-word' };
   }
 

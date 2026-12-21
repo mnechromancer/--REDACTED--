@@ -196,3 +196,34 @@ describe('the gate never leaks (invariant 4)', () => {
     expect(corroborates(cite('SCP-41B-001', 'alpha'), F1_A1)).toBe(false);
   });
 });
+
+describe('recall is not a spelling drill — a leading article does not fail a commit', () => {
+  it('compares both sides with one leading the/a/an dropped', async () => {
+    const { recallKey } = await import('../game.svelte.ts');
+    expect(recallKey('Sixth Gallery')).toBe(recallKey('the Sixth Gallery'));
+    expect(recallKey('  The  Sixth   Gallery ')).toBe(recallKey('the Sixth Gallery'));
+    expect(recallKey('an archivist')).toBe(recallKey('archivist'));
+    // only a LEADING article, and never the whole answer
+    expect(recallKey('gallery the sixth')).not.toBe(recallKey('gallery sixth'));
+    expect(recallKey('the')).toBe('the');
+    expect(recallKey('theory')).toBe('theory');
+  });
+
+  it('accepts the word with or without the article and commits the authored truth', () => {
+    const anchor = anchorOf(F1_A1);
+    const authored = anchor.truth;
+    anchor.truth = 'the alpha';
+    try {
+      const span = cite('SCP-41B-002', 'holding the alpha names');
+      expect(commitWithCitations(F1_A1, 'alpha', [span]).ok).toBe(true);
+      expect(overlay[F1_A1].value).toBe('the alpha'); // the record reads as authored
+      delete overlay[F1_A1];
+      expect(commitWithCitations(F1_A1, 'The Alpha', [span]).ok).toBe(true);
+      // grounding is still judged against the authored phrase, article included
+      delete overlay[F1_A1];
+      expect(commitWithCitations(F1_A1, 'alpha', [cite('SCP-41B-002', 'holding alpha names')]).reason).toBe('uncited');
+    } finally {
+      anchor.truth = authored;
+    }
+  });
+});

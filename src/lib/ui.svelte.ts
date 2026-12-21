@@ -238,6 +238,14 @@ function truncate(s: string, n = 48): string {
 
 /** Summon Quippy over AMBER. The overlay sits on top; AMBER stays behind it. */
 export function summonQuippy(): void {
+  // A player who has called it up has met it. Without this latch a summon BEFORE the
+  // first honest commit left first contact armed, and the next commit replayed the
+  // "You won't have met me yet" introduction to someone it had just greeted with
+  // "Back again." (playtest 2026-12).
+  if (!session.quippyMet) {
+    session.quippyMet = true;
+    session.quippyMetDay = session.day;
+  }
   ui.quippyReason = 'summon';
   ui.mode = 'quippy';
 }
@@ -289,9 +297,13 @@ export function noteHonestCommit(solvedRef: string): void {
  * never `excludeRef`. Quippy's fallback pitch target when the player left no blank.
  */
 function firstRedactedAnywhere(excludeRef: string): string | null {
-  const items = ui.activeFile
-    ? [ui.activeFile, ...Object.keys(corpus).filter((i) => i !== ui.activeFile)]
-    : Object.keys(corpus);
+  // The self-file goes LAST. In corpus order it sorts first, so on a record with one
+  // blank (the day-1 cover slip) the first honest commit used to swing the pane to
+  // SCP-41B-000 with its first field held ready — the one record the player is
+  // told not to complete, offered as the obvious next step (playtest 2026-12).
+  const rest = Object.keys(corpus).filter((i) => i !== ui.activeFile);
+  rest.sort((a, b) => Number(!!corpus[a].entity_self) - Number(!!corpus[b].entity_self));
+  const items = ui.activeFile ? [ui.activeFile, ...rest] : rest;
   for (const item of items) {
     if (!isReachable(item)) continue;
     for (const ref of redactedSpansOf(item)) {

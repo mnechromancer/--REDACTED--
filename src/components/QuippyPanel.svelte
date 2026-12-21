@@ -80,7 +80,11 @@
   }
 
   // Quippy's last spoken line after a fill (so the player hears it curdle).
+  // The line belongs to the field it was said over: it used to stay up after the
+  // cursor moved on, so a fresh blank opened with "There. Painless, wasn't it."
+  // already printed under it, before any click (playtest 2026-12).
   let lastLine = $state<string | null>(null);
+  let lastLineRef = $state<string | null>(null);
 
   function fill(value: string) {
     if (!ref) return;
@@ -89,6 +93,7 @@
     const propagated = insert(ref, value, 'quippy', (item) => isReachable(item));
     if (propagated.length) logPropagation(ref, propagated);
     lastLine = quippyFillLine(quippyBand());
+    lastLineRef = ref;
   }
 </script>
 
@@ -152,7 +157,7 @@
             </button>
           {/each}
         </div>
-        {#if lastLine}<p class="q-fillline {band}">{lastLine}</p>{/if}
+        {#if lastLine && lastLineRef === ref}<p class="q-fillline {band}">{lastLine}</p>{/if}
       {:else if offering && ref}
         <p class="q-settled">That one's settled already. Nothing there for me — find me a blank.</p>
       {:else if offering}

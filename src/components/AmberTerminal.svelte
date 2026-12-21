@@ -7,7 +7,7 @@
   // honest tool. Quippy is a distinct overlay summoned over this (Step 5); the
   // switch is always one keystroke (the refusable thesis).
   import type { ScpFile } from '../lib/corpus.ts';
-  import { corpus, boardState, exposure, breaches, collectionOf, isReachable, BREACH_THRESHOLD } from '../lib/game.svelte.ts';
+  import { corpus, boardState, endState, exposure, breaches, collectionOf, isReachable, BREACH_THRESHOLD } from '../lib/game.svelte.ts';
   import { concordance, type ConcordanceHit } from '../lib/concordance.ts';
   import { renderedLines } from '../lib/renderedText.ts';
   import { diffRecords, type DiffRow } from '../lib/diffRecords.ts';
@@ -21,7 +21,6 @@
     stepFile,
     stepSpan,
     nextRedacted,
-    amberProgress,
     spanLabel,
     summonQuippy,
     forgeCitation,
@@ -49,7 +48,7 @@
   } = $props();
 
   const activeFile = $derived(ui.activeFile ? corpus[ui.activeFile] : null);
-  const progress = $derived(amberProgress());
+  const target = $derived(endState());
   const board = $derived(boardState());
 
   // ── Exposure-driven corruption (user 2026-06-17) ──────────────────────────
@@ -84,6 +83,28 @@
 
   let command = $state('');
 
+  // The command line takes the keyboard the moment the terminal mounts (playtest
+  // 2026-12: the boot screen says this terminal takes typed commands and points at
+  // `mail`, but after BEGIN SHIFT nothing held focus — the first command typed went
+  // nowhere, silently). ESC on an empty line hands the keyboard back to the
+  // single-key hotkeys (j/k, [ ], n, c); `/` or `:` returns to the line.
+  let cmdEl = $state<HTMLInputElement | null>(null);
+  $effect(() => {
+    cmdEl?.focus();
+  });
+  // …and takes it back when a pane that borrowed it closes: the WORD box after a
+  // commit or a cancel, the overlay after a dismissal. Without this the line the
+  // player types next lands on nothing again.
+  let hadPrepare = false;
+  let lastMode = ui.mode;
+  $effect(() => {
+    const preparing = !!prepare.ref;
+    const mode = ui.mode;
+    if ((hadPrepare && !preparing && mode === 'amber') || (lastMode !== 'amber' && mode === 'amber')) cmdEl?.focus();
+    hadPrepare = preparing;
+    lastMode = mode;
+  });
+
   // The concordance — one verb, two arities (decisions P3-3/P3-4). `xref <word>`
   // lists numbered hits across the reachable RENDERED corpus (concordance.ts —
   // exactly the spans the commit gate would accept, never a hidden word);
@@ -94,6 +115,18 @@
   // alias here — the concordance is the one honest search.
   // Plain (non-$state) — the list drives no rendering, only later `xref <n>` calls.
   let xrefHits: ConcordanceHit[] = [];
+  /** How many of the live list's hits have been printed (`xref +` prints the next page). */
+  let xrefShown = 0;
+
+  /** Print the next page of the live hit list, with the fold line if more remain. */
+  function printXrefPage() {
+    const from = xrefShown;
+    xrefHits.slice(from, from + XREF_DISPLAY_CAP).forEach((h, i) => {
+      log(`  [${from + i + 1}] ${h.item}:${h.line} 「${displaySnippet(h.snippet)}」`, 'system');
+    });
+    xrefShown = Math.min(xrefHits.length, from + XREF_DISPLAY_CAP);
+    if (xrefShown < xrefHits.length) log(`  … +${xrefHits.length - xrefShown} more — \`xref +\` lists them`, 'system');
+  }
 
   /** How many hits print before the listing folds into `… +n more`. */
   const XREF_DISPLAY_CAP = 12;
@@ -128,6 +161,7 @@
       // record contains, byte for byte (P3-9). Reject and ask for a fresh listing.
       if (!renderedLines(hit.item)[hit.line - 1]?.includes(hit.snippet)) {
         xrefHits = [];
+        xrefShown = 0;
         log('xref: the record has changed since this listing — run xref again.', 'reject');
         return;
       }
@@ -136,17 +170,22 @@
       log(`XREF [${idx + 1}] — ${hit.item}:${hit.line} on screen, span staked.`, 'system');
       return;
     }
+    // `xref +` — the rest of a folded listing (the list used to stop at twelve with
+    // no way to reach hit thirteen short of rephrasing the search).
+    if (a === '+') {
+      if (xrefShown >= xrefHits.length) log('xref: no further hits in the current listing.', 'reject');
+      else printXrefPage();
+      return;
+    }
     const hits = concordance(a);
     xrefHits = hits;
+    xrefShown = 0;
     if (hits.length === 0) {
       log(`XREF "${a}" — 0 occurrences in reachable records.`, 'system');
       return;
     }
     log(`XREF "${a}" — ${hits.length} occurrence(s). \`xref <n>\` opens hit n and stakes its span:`, 'system');
-    hits.slice(0, XREF_DISPLAY_CAP).forEach((h, i) => {
-      log(`  [${i + 1}] ${h.item}:${h.line} 「${displaySnippet(h.snippet)}」`, 'system');
-    });
-    if (hits.length > XREF_DISPLAY_CAP) log(`  … +${hits.length - XREF_DISPLAY_CAP} more`, 'system');
+    printXrefPage();
   }
 
   // ── Mail / notes / the shift end (v3 Phase 1) ─────────────────────────────
@@ -360,6 +399,7 @@
         break;
       case 'end':
       case 'eod':
+        xrefShown = 0;
         xrefHits = []; // the hit list is work-product — it does not survive the turnover
         endShift();
         break;
@@ -395,6 +435,12 @@
     const t = e.target as HTMLElement;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
     if (typing) return;
+    // `/` or `:` puts the keyboard back on the command line from anywhere.
+    if ((e.key === '/' || e.key === ':') && !e.ctrlKey && !e.metaKey && !e.altKey && ui.mode === 'amber') {
+      e.preventDefault();
+      cmdEl?.focus();
+      return;
+    }
     // ESC and any navigation dismiss whichever full-pane view (mail or diff) is up
     // and return to the record — the two panes share one dismissal contract.
     if (e.key === 'Escape' && (mailView || diffView)) {
@@ -437,7 +483,11 @@
   <header class="amber-bar mod" style="--d: 0s">
     <span class="sys">▌AMBER · ARCHIVE MANAGEMENT &amp; BATCH ENTRY RESOURCE</span>
     <span class="day" title="the 0400 consignment day — 1600 is the erasure">DAY {session.day}</span>
-    <span class="prog">{progress.solved}/{progress.total} RESTORED · {progress.redacted} REDACTED{progress.struck ? ` · ${progress.struck} STRUCK` : ''}</span>
+    <!-- The tally counts the restoration target — the records scheduled for
+         transmittal — so it agrees with `verify` and with the ending's "n of n".
+         It used to count the self-file's fields too (28 against the ending's 23,
+         playtest 2026-12), a total no honest shift can reach. -->
+    <span class="prog" title="fields in records scheduled for transmittal (see verify)">{target.restored}/{target.total} RESTORED · {target.redacted} REDACTED{target.contradictions ? ` · ${target.contradictions} STRUCK` : ''}</span>
     <!-- The reliance counter in AMBER's own vocabulary (P3-6/P3-11): entries with no
          citation on file. AMBER has no record of what filled them — the ledger's
          missing paperwork, tallied. The violet tint keeps the visual association. -->
@@ -535,8 +585,14 @@
         autocomplete="off"
         placeholder="type a command — open · next · cite · xref · diff · man · help"
         bind:value={command}
+        bind:this={cmdEl}
         onkeydown={(e) => {
           if (e.key === 'Enter') runCommand(command);
+          else if (e.key === 'Escape' && (mailView || diffView)) {
+            // the full-pane views close on ESC from the line too (it holds focus now)
+            mailView = null;
+            diffView = null;
+          } else if (e.key === 'Escape' && !command && ui.mode === 'amber') cmdEl?.blur();
         }}
       />
       <button class="quippy-btn" type="button" onclick={summonQuippy} title="summon Quippy (Tab)">
@@ -556,7 +612,7 @@
       <span class="leg"><b>man</b></span>
       <span class="leg"><b>mail</b></span>
       <span class="leg"><b>help</b></span>
-      <span class="leg keys">keys: <i>j/k</i> field · <i>[ ]</i> record · <i>n</i> next field · <i>c</i> cite</span>
+      <span class="leg keys">keys (off the line — <i>esc</i>): <i>j/k</i> field · <i>[ ]</i> record · <i>n</i> next field · <i>c</i> cite · <i>/</i> back to the line</span>
     </div>
   </div>
 </section>
