@@ -10,6 +10,12 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   on an empty pad, it arrives: "Looking for these?" with the count, never the lines.
   Once a day, after first contact, never on a breached board. Refusing costs nothing.
 
+- **Ghost-text.** After first contact, Quippy's word greys into AMBER's WORD box while
+  an unredaction is prepared (`quippyGhost`). It completes from the candidates the panel
+  would offer at this band: at low it waits for a typed letter; at mid and high it fills
+  the empty box; at high it can only finish its own word. Tab or the `◇ Tab` chip takes
+  it as a Quippy fill. Gone on a breached board.
+
 ## Decisions
 
 - **B-1 — taking the notes is a touch.** It fills no field, so it is recorded off the
@@ -24,9 +30,14 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
 - **B-4 — the breach endings count times, not fields** ("You took the easy way n
   times"), since a touch is no longer always a field.
 
+- **B-5 — seeing the ghost is free; accepting it is the touch** (owner's card,
+  2026-12-21, "Only accepting it counts"). Known cost of the ruling: at low exposure a
+  player can try first letters, read the grey word, and still cite it by hand on a clean
+  run. The word alone commits nothing (the span must still be found), and past low the
+  grey word is the lure where one is authored. Watch for it in the second playtest.
+
 ## Waiting on the owner (cards)
 
-- Ghost-text: whether seeing the grey word is a touch.
 - The 1968 reply after an honest day 3.
 
 ## Not started

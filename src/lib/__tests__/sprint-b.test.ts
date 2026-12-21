@@ -145,3 +145,47 @@ describe('notes back — Quippy keeps what 16:00 took', () => {
     expect(session.notes).toHaveLength(2);
   });
 });
+
+// Ghost-text. Owner's ruling 2026-12-21: seeing the grey word is free; accepting it
+// is the touch.
+import { quippyGhost } from '../quippy.svelte.ts';
+
+describe('ghost-text', () => {
+  const ref = () => allRefs()[0];
+
+  it('never shows before first contact', () => {
+    const t = anchorOf(ref()).truth;
+    expect(quippyGhost(ref(), t[0])).toBeNull();
+  });
+
+  it('at low it waits for a letter, then finishes the word; looking costs nothing', () => {
+    session.quippyMet = true;
+    const t = anchorOf(ref()).truth;
+    expect(quippyGhost(ref(), '')).toBeNull();
+    expect(quippyGhost(ref(), t[0].toUpperCase())).toBe(t);
+    expect(quippyGhost(ref(), t)).toBeNull(); // nothing left to finish
+    expect(quippyGhost(ref(), 'zzz')).toBeNull();
+    expect(exposure.value).toBe(0);
+    expect(quippyTouched.size).toBe(0);
+    expect(overlay[ref()]).toBeUndefined();
+  });
+
+  it('past low it fills an empty box, and at high only its own word', () => {
+    session.quippyMet = true;
+    const a = anchorOf(ref());
+    a.lure = 'zebra';
+    exposure.value = 3;
+    expect(quippyGhost(ref(), '')).toBe('zebra');
+    expect(quippyGhost(ref(), a.truth[0])).toBe(a.truth);
+    exposure.value = 7;
+    expect(quippyGhost(ref(), '')).toBe('zebra');
+    expect(quippyGhost(ref(), a.truth[0])).toBeNull();
+    delete a.lure;
+  });
+
+  it('gone on a breached board', () => {
+    session.quippyMet = true;
+    breaches.add('x');
+    expect(quippyGhost(ref(), anchorOf(ref()).truth[0])).toBeNull();
+  });
+});

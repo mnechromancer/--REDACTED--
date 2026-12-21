@@ -254,3 +254,19 @@ export function quippyMorningLine(): string {
   const where = kept.item.replace(/^SCP-41B-/, '');
   return `Morning! You typed “${kept.value}” in ${where} yesterday. AMBER forgot. I didn't!`;
 }
+
+// ── Ghost-text (sprint B) ────────────────────────────────────────────────────
+// Its word, greyed into AMBER's WORD box while the player types. Owner's ruling
+// (2026-12-21): seeing it is free; only accepting it is a touch. It completes from
+// the same candidates the panel would offer at this band, so at high exposure the
+// only word it can finish is its own. Never before first contact, never on a
+// breached board. At low it waits for a typed letter; past that it fills an empty box.
+export function quippyGhost(ref: string | null, typed: string): string | null {
+  if (!ref || !session.quippyMet) return null;
+  const band = quippyBand();
+  if (band === 'post-breach') return null;
+  const t = typed.trimStart().toLowerCase();
+  const words = quippySuggestions(ref).map((s) => s.value);
+  if (!t) return band === 'low' ? null : (words[0] ?? null);
+  return words.find((w) => w.length > t.length && w.toLowerCase().startsWith(t)) ?? null;
+}

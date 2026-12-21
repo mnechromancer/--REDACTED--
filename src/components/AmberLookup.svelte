@@ -20,6 +20,8 @@
   import {
     anchorOf,
     resolveSlot,
+    insert,
+    isReachable,
     isUngroundable,
     corroborates,
     commitWithCitations,
@@ -51,6 +53,7 @@
     summonQuippy,
   } from '../lib/ui.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
+  import { quippyGhost } from '../lib/quippy.svelte.ts';
 
   // The typed word for the field currently being prepared.
   let word = $state('');
@@ -114,6 +117,20 @@
     if (isInference && groundedNow < threshold) return;
     wordEl?.focus();
   });
+
+  // Quippy's ghost-text in AMBER's WORD box. Looking is free; Tab (or its chip) takes
+  // the word as a Quippy fill: no citation, exposure charged, the run tainted.
+  const ghost = $derived(prepare.ref && fillable ? quippyGhost(prepare.ref, word) : null);
+  const ghostRest = $derived(ghost ? ghost.slice(word.trimStart().length) : '');
+  function takeGhost() {
+    if (!prepare.ref || !ghost) return;
+    const target = prepare.ref;
+    const propagated = insert(target, ghost, 'quippy', (item) => isReachable(item));
+    if (propagated.length) logPropagation(target, propagated);
+    cancelPrepare();
+    word = '';
+    clearRefusals();
+  }
 
   function forge() {
     if (!sel) return;
@@ -317,17 +334,29 @@
 
       <div class="entry">
         <span class="lbl">WORD</span>
-        <input
-          type="text"
-          spellcheck="false"
-          autocomplete="off"
-          placeholder="type the recovered word"
-          bind:value={word}
-          bind:this={wordEl}
-          onkeydown={(e) => {
-            if (e.key === 'Enter') initiate();
-          }}
-        />
+        <div class="word-box">
+          <input
+            type="text"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder={ghost ? '' : 'type the recovered word'}
+            bind:value={word}
+            bind:this={wordEl}
+            onkeydown={(e) => {
+              if (e.key === 'Enter') initiate();
+              else if (e.key === 'Tab' && ghost && !e.shiftKey) {
+                e.preventDefault();
+                takeGhost();
+              }
+            }}
+          />
+          {#if ghost}
+            <span class="ghost" aria-hidden="true"><span class="ghost-typed">{word.trimStart()}</span>{ghostRest}</span>
+            <button type="button" class="ghost-take" tabindex="-1" onclick={takeGhost} aria-label="Quippy: take its word">
+              ◇ Tab
+            </button>
+          {/if}
+        </div>
       </div>
 
       <button type="button" class="commit" disabled={!canInitiate} onclick={initiate}>
@@ -510,6 +539,36 @@
     font-size: 0.9rem;
     outline: none;
   }
+  /* Quippy's ghost: its violet, laid over AMBER's box. Same metrics as the input. */
+  .word-box { position: relative; }
+  .ghost {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding: 0.35rem 0.45rem;
+    border: 1px solid transparent;
+    font-size: 0.9rem;
+    white-space: pre;
+    pointer-events: none;
+    color: rgba(184, 140, 230, 0.6);
+    font-style: italic;
+  }
+  .ghost-typed { visibility: hidden; font-style: normal; }
+  .ghost-take {
+    position: absolute;
+    right: 0.3rem;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.05rem 0.4rem;
+    background: #1c1429;
+    color: #d9c2f5;
+    border: 1px solid #b88ce6;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .ghost-take:hover { background: #2a1d40; }
   .entry input:focus { border-color: var(--slot-inserted-fg, #e8a33d); }
   .entry input::placeholder { color: #3f4751; }
 
