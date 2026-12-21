@@ -121,8 +121,8 @@ A fresh agent with a neutral brief (no mention of help or cost) reached the true
 23 of 23, no Quippy touch. It rated wanting Quippy 0 to 2 out of 10, and `xref` 8. It read
 "exposure 0" in the panel as a price on day 1. "The honest path was never hard or slow
 enough to tempt me." It never saw the grey word. An AI reads long records at no cost, so
-this says little about a tired person, but two runs now point the same way. **Temptation is
-the owner's call; nothing about it has changed.**
+this says little about a tired person, but two runs now point the same way. **The
+owner's answer: a shift clock** (card, 2026-12-21; `sprint_c_pressure.md`).
 
 Fixed after it (reproduced in Chromium first):
 
@@ -140,7 +140,6 @@ of bent wire.
 
 ## Waiting on the owner
 
-- What to do about temptation, before sprint C.
 
 - Copy read: the 16 digests (`quippyDigests.ts`), the 1968 line (`ANNEX_REPLY`), the
   notes-back and nudge lines.
@@ -148,4 +147,4 @@ of bent wire.
 
 ## Next
 
-The owner's pick on temptation, then sprint C.
+Sprint C (`sprint_c_pressure.md`).

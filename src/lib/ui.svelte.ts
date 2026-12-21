@@ -31,6 +31,7 @@ import { breaches, offBoardTouch, quippyTouched } from './game.svelte.ts';
 import { STRUGGLE_REJECTS, quippyMorningDue } from './quippy.svelte.ts';
 import { QUIPPY_DIGESTS } from './quippyDigests.ts';
 import { mailArrivingOn } from './mail.svelte.ts';
+import { SHIFT_MIN, LAST_HOUR_MIN, clockTime, readingMin, shiftOver, wasRead } from './clock.ts';
 
 export type InterfaceMode = 'amber' | 'quippy';
 
@@ -114,6 +115,43 @@ export function clearLog(): void {
   terminal.lines = [];
 }
 
+// ── The shift clock (clock.ts has the rates) ────────────────────────────────
+
+/**
+ * Work that takes station time. False, and nothing spent, when the shift is over. Work
+ * begun before 1600 always finishes, however long it takes.
+ */
+export function spend(minutes: number): boolean {
+  if (minutes <= 0) return true;
+  if (shiftOver()) return false;
+  spentFrom ??= session.minutes;
+  session.minutes = Math.min(SHIFT_MIN, session.minutes + minutes);
+  return true;
+}
+
+/** Say what the clock has just passed. Separate from `spend`, so the work reports first. */
+let spentFrom: number | null = null;
+export function announceClock(): void {
+  const from = spentFrom;
+  spentFrom = null;
+  if (from === null) return;
+  const passed = (mark: number) => from < mark && session.minutes >= mark;
+  if (passed(SHIFT_MIN)) {
+    log('1600 — SHIFT OVER. no further reading, searches or commits today. `end` closes the shift. outstanding fields carry over.', 'reject');
+    nudgeQuippy('late');
+  } else if (passed(SHIFT_MIN - LAST_HOUR_MIN)) {
+    log(`${clockTime()} — the shift closes at 1600. staked citations and prepared fields do not carry over.`, 'system');
+  }
+}
+
+/** The line AMBER gives for work asked of it after 1600. */
+export const AFTER_HOURS = '1600. the shift is over. `end` closes it.';
+
+/** The record is on the desk without the operator having spent time on it. */
+export function markRead(item: string): void {
+  if (!wasRead(item)) session.read.push(item);
+}
+
 // ── Command history ─────────────────────────────────────────────────────────
 // Up-arrow recall on the command line (playtest 2026-12: `open SCP-41B-...` was
 // retyped dozens of times). WORK-PRODUCT, and it has to be: a recalled line is the
@@ -139,6 +177,8 @@ export function pushHistory(line: string): void {
 
 export interface MorningReport {
   day: number;
+  /** fields left outstanding yesterday */
+  carried: number;
   notesDestroyed: number;
   stakesCleared: number;
   onFile: number;
@@ -467,6 +507,7 @@ export function noteHonestCommit(solvedRef: string): void {
       : firstRedactedAnywhere(solvedRef);
   if (target) {
     ui.activeFile = splitRef(target).item;
+    markRead(ui.activeFile); // it opened the record; no station time
     focusSpan(target);
   }
   ui.mode = 'quippy';
@@ -538,7 +579,7 @@ export function noteRefusal(ref: string, ungroundable: boolean): boolean {
 // a glow on the blank it wants. The pull is visual because the copy is short.
 // Only after first contact, never on a breached board. AMBER knows nothing of it.
 
-export type NudgeKind = 'refusal' | 'idle' | 'opened' | 'morning' | 'long';
+export type NudgeKind = 'late' | 'refusal' | 'idle' | 'opened' | 'morning' | 'long';
 /** `token` bumps on every nudge so the same kind twice still re-animates. */
 export const nudge = $state<{ kind: NudgeKind | null; token: number; ref: string | null }>({
   kind: null,
@@ -629,7 +670,7 @@ export function dismissQuippy(): void {
 // `visibleFiles` is supplied by the caller (App gates by onboarding/clearance);
 // traversal walks that list so the cursor never lands on a file not on screen.
 
-export function openFile(item: string): boolean {
+export function openFile(item: string, free = false): boolean {
   if (!corpus[item]) {
     log(`open: no such file ${item}`, 'reject');
     return false;
@@ -640,6 +681,12 @@ export function openFile(item: string): boolean {
     log(`open: ${item} — NOT IN ARCHIVE. no consignment has delivered this holding.`, 'reject');
     return false;
   }
+  const cost = free ? 0 : readingMin(item);
+  if (!spend(cost)) {
+    log(`open: ${item} — not read today. ${AFTER_HOURS}`, 'reject');
+    return false;
+  }
+  markRead(item);
   // Remember the blank the player is walking away from (Quippy's route-back target).
   if (ui.activeFile !== item && ui.activeSpan && resolveSlot(ui.activeSpan).state === 'redacted') {
     lastLeftSpan = ui.activeSpan;
@@ -649,8 +696,9 @@ export function openFile(item: string): boolean {
   // the cursor but the held work slot survives — reading evidence never drops the
   // field being restored.
   focusSpan(firstRedactedSpan(item) ?? null);
-  log(`open ${item}`, 'echo');
+  log(`open ${item}${cost ? ` · ${cost} min` : ''}`, 'echo');
   callLong(item);
+  announceClock();
   return true;
 }
 
@@ -756,7 +804,7 @@ export function nextRedacted(): string | null {
       log('no outstanding fields on the desk. `end` closes the shift.', 'ok');
       return null;
     }
-    openFile(onward);
+    if (!openFile(onward)) return null;
     bringIntoView(ui.activeSpan);
     return ui.activeSpan;
   }
@@ -843,9 +891,12 @@ export function endShift(): void {
   }
 
   const kept = amberProgress();
+  // Counted before the day turns: what was on the desk today and is not finished.
+  const carried = desk().flatMap(spansOf).filter((ref) => ['redacted', 'truth-contradiction'].includes(resolveSlot(ref).state)).length;
   const noteLines = session.notes.length;
   const stakes = workspace.citations.length;
 
+  spentFrom = null;
   advanceDay(); // engine half: notes destroyed, day += 1
   clearWorkspace(); // uncommitted forge work, any prepare, and lastLeftSpan is work-product
   selection.item = '';
@@ -856,6 +907,7 @@ export function endShift(): void {
   const newFiles = Object.values(corpus).filter((f) => dayOf(f) === day).length;
   log(`16:00 — WORKSPACE ERASURE. ${noteLines} note line(s) and all uncommitted work destroyed.`, 'system');
   log(`${kept.solved} transmitted reconstruction(s) retained on file.`, 'ok');
+  if (carried) log(`${carried} outstanding field(s) carried over.`, 'system');
   log(`DAY ${day} — 04:00. CONSIGNMENT RECEIVED${newFiles ? ` (${newFiles} new holding(s))` : ''}.`, 'system');
   const newMail = mailArrivingOn(day).length;
   if (newMail) log(`MAIL — ${newMail} new message(s). type mail.`, 'system');
@@ -871,6 +923,7 @@ export function endShift(): void {
   }
   morning.report = {
     day,
+    carried,
     notesDestroyed: noteLines,
     stakesCleared: stakes,
     onFile: kept.solved,
@@ -887,6 +940,7 @@ export function endShift(): void {
   const arrived = desk().find((id) => dayOf(corpus[id]) === day);
   if (arrived) {
     ui.activeFile = arrived;
+    markRead(arrived); // the 0400 mount puts it on the desk
     focusSpan(firstRedactedSpan(arrived) ?? null);
   } else if (ui.activeFile && !isReachable(ui.activeFile)) {
     ui.activeFile = null;

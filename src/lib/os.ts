@@ -24,6 +24,7 @@ import {
   visibleAnchorIds,
   anchorOf,
 } from './game.svelte.ts';
+import { clockTime, readingMin, wasRead } from './clock.ts';
 import { session } from './session.svelte.ts';
 import type { ScpFile, OverlayEntry } from './corpus.ts';
 
@@ -80,6 +81,11 @@ function mountedInbound(): ScpFile[] {
 // one exception is classLabel's: a record that names its class_anchor prints what
 // that field READS once it reads anything — the word is on the page by then.
 
+/** What opening the record costs this shift (clock.ts). */
+function readingLabel(item: string): string {
+  return wasRead(item) ? 'read' : `${readingMin(item)} min`;
+}
+
 /**
  * `ls` — list the holdings. `filter` narrows to one section: 'shelf' (the local
  * reference volumes) or 'batch' (the mounted consignments). Omitted ⇒ both.
@@ -91,7 +97,7 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
   if (filter !== 'batch') {
     const shelf = files.filter((f) => collectionOf(f) === 'local');
     lines.push(`SHELF — ${shelf.length} reference volume(s)`);
-    for (const f of shelf) lines.push(`  ${f.item} · ${f.object_class}`);
+    for (const f of shelf) lines.push(`  ${f.item} · ${f.object_class} · ${readingLabel(f.item)}`);
   }
 
   if (filter !== 'shelf') {
@@ -106,11 +112,11 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
       for (const f of recs) {
         // Outside the header's total, and its sealed fields are not AMBER's to count out.
         if (f.entity_self) {
-          lines.push(`  ${f.item} · ${classLabel(f)} · NOT SCHEDULED FOR TRANSMITTAL`);
+          lines.push(`  ${f.item} · ${classLabel(f)} · NOT SCHEDULED FOR TRANSMITTAL · ${readingLabel(f.item)}`);
           continue;
         }
         const c = fieldCensus(f);
-        lines.push(`  ${f.item} · ${classLabel(f)} · ${c.restored}/${c.total} fields restored`);
+        lines.push(`  ${f.item} · ${classLabel(f)} · ${c.restored}/${c.total} fields restored · ${readingLabel(f.item)}`);
       }
     }
   }
@@ -119,8 +125,8 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
 }
 
 // ── status — the day's state (P3-5) ─────────────────────────────────────────
-// No wall clock — the shift is event-based (`end` turns it over), so the header is
-// the DAY alone. Exposure renders as a diegetic IRREGULARITY INDEX: AMBER measures
+// The header is the day and the station time (clock.ts: work moves it, not a wall clock).
+// Exposure renders as a diegetic IRREGULARITY INDEX: AMBER measures
 // irregularity in its own records; it does not know the cause (it has no record of
 // the cause). The bands reuse the visual-corruption thresholds the chrome already
 // shows (AmberTerminal's corruptBand), so the number and the rot always agree.
@@ -156,7 +162,7 @@ export function statusLines(): string[] {
   const eligible = scheduled.filter(readsTruth).length;
 
   const lines = [
-    `STATUS — DAY ${session.day}`,
+    `STATUS — DAY ${session.day} · ${clockTime()}`,
     `CONSIGNMENT — ${records.length} record(s) mounted`,
     `FIELDS — ${restored} restored · ${outstanding} outstanding · ${struck} struck`,
     `TRANSMITTAL — ${eligible} of ${scheduled.length} record(s) eligible`,

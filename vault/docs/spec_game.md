@@ -213,7 +213,7 @@ the OS surface:
   tutorial voice in the game. **`man quippy` returns *no entry*** — AMBER has no record
   of it (the designed tell); the `quippy` verb dispatches but is documented nowhere, and
   no AMBER string names the intruder (the reliance counter reads `UNCITED n`).
-- `status` — day (no wall clock; the shift is event-based), consignment/field census,
+- `status` — day and station time (sprint C: `clock.ts`; work moves it, not a wall clock), consignment/field census,
   transmittal-eligible count, exposure as the diegetic **IRREGULARITY INDEX** (bands
   match the chrome's corruption thresholds; the index IS exposure, not a new resource).
 - `log` — the provenance ledger, derived entirely from the overlay (no new store):

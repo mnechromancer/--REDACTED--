@@ -13,6 +13,7 @@
   import { quippyBand } from '../lib/quippy.svelte.ts';
 
   const BUBBLE: Record<string, string[]> = {
+    late: ["I'm still open!"], // after 1600: AMBER takes no more work, it does
     refusal: ['Want it?', 'I know that one!', 'Psst.'], // never a comment on the guess itself
     idle: ['Still here!', 'Need a hand?', 'Stuck?'],
     opened: ['Hi!'],

@@ -57,6 +57,7 @@ export const MAN: Record<string, string[]> = {
   diff: [
     'USAGE: diff <a> <b>',
     'renders two records side by side, differences marked.',
+    'a record not yet read this shift takes its reading time (man clock).',
     'withheld fields compare as withheld; a comparison discloses nothing withheld.',
   ],
   ls: [
@@ -108,10 +109,18 @@ export const MAN: Record<string, string[]> = {
     'lists the scratchpad, each line beside the record it was written on.',
     'a record carrying notes shows them in its margin until 16:00.',
   ],
+  clock: [
+    'USAGE: clock',
+    'prints the station time. a shift runs 0400 to 1600, and work takes time.',
+    'opening a record takes its reading time, once a shift. ls lists it. reopening is free.',
+    'xref <word> takes 10 minutes. a refused commit takes 30. a cited commit takes none.',
+    'at 1600 the terminal takes no further work. end closes the shift.',
+    'outstanding fields carry over to the next day. reading does not.',
+  ],
   end: [
     'USAGE: end',
     'runs the 16:00 turnover. transmitted reconstructions survive; nothing else does.',
-    'the next consignment mounts at 04:00.',
+    'the next consignment mounts at 04:00. outstanding fields carry over.',
     'alias: eod.',
   ],
   prov: [

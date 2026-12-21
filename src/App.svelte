@@ -144,6 +144,7 @@
       { tone: 'post', text: dots('citation ledger', `${r.onFile} reconstruction(s) ON FILE`) },
       { tone: 'post', text: dots('consignment reel, 0400', r.arrived ? `mounted  (${r.arrived} new · ${r.mounted} in all)` : `no new holdings  (${r.mounted} in all)`) },
     ];
+    if (r.carried) lines.push({ tone: 'post', text: dots('outstanding, carried over', `${r.carried} field(s)`) });
     for (const c of r.recopied) {
       lines.push({ tone: 'post', text: dots(c.item, `copy differs from yesterday · ${c.sections} section(s) now legible`) });
     }

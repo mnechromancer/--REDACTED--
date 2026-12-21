@@ -32,6 +32,7 @@ import {
   evaluateBreaches,
 } from './game.svelte.ts';
 import { session } from './session.svelte.ts';
+import { SHIFT_MIN } from './clock.ts';
 import { readMailIds, restoreMailRead } from './mail.svelte.ts';
 import {
   ui,
@@ -54,6 +55,8 @@ export interface Snapshot {
   savedAt: number;
   session: {
     day: number;
+    minutes?: number;
+    read?: string[];
     quippyMet: boolean;
     quippyMetDay: number | null;
     notes: string[];
@@ -84,6 +87,8 @@ export function snapshot(): Snapshot {
     savedAt: Date.now(),
     session: {
       day: session.day,
+      minutes: session.minutes,
+      read: [...session.read],
       quippyMet: session.quippyMet,
       quippyMetDay: session.quippyMetDay,
       notes: [...session.notes],
@@ -140,6 +145,10 @@ export function restore(s: Snapshot): boolean {
   if (!(day >= 1)) return false;
 
   session.day = day;
+  // A save from before the clock resumes at 0400 of its day.
+  const min = s.session.minutes;
+  session.minutes = typeof min === 'number' && min > 0 ? Math.min(Math.floor(min), SHIFT_MIN) : 0;
+  session.read = (s.session.read ?? []).filter((x) => typeof x === 'string' && !!corpus[x]);
   session.quippyMet = !!s.session.quippyMet;
   session.quippyMetDay = typeof s.session.quippyMetDay === 'number' ? s.session.quippyMetDay : null;
   session.transmitted = !!s.session.transmitted;

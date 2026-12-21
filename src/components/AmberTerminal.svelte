@@ -14,6 +14,7 @@
   import { diffRecords, type DiffRow } from '../lib/diffRecords.ts';
   import { manPage, manIndex } from '../lib/manpages.ts';
   import { lsLines, statusLines, ledgerLines, verifyLines, docketLines, slipLines, notesLines } from '../lib/os.ts';
+  import { SEARCH_MIN, LAST_HOUR_MIN, SHIFT_MIN, clockTime, readingMin, shiftOver } from '../lib/clock.ts';
   import { complete } from '../lib/complete.ts';
   import { resume } from '../lib/persist.svelte.ts';
   import {
@@ -41,6 +42,10 @@
     runEnded,
     notesWanted,
     routeKey,
+    spend,
+    announceClock,
+    markRead as markFileRead,
+    AFTER_HOURS,
     typeUnderOverlay,
     takeTypedUnder,
   } from '../lib/ui.svelte.ts';
@@ -82,7 +87,7 @@
   // records and how to move between them.
   let announced = $state(false);
   $effect(() => {
-    if (!ui.activeFile && order.length > 0 && corpus[order[0]]) openFile(order[0]);
+    if (!ui.activeFile && order.length > 0 && corpus[order[0]]) openFile(order[0], true); // the 0400 mount puts the first record on the desk
     if (!announced && files.length > 0 && resume.restored) {
       // A restored run comes back with its own log; the first-mount listing would be
       // a second welcome. One line states what happened, in the machine's terms.
@@ -96,6 +101,7 @@
       log(`MOUNT — consignment, ${inbound.length} record(s): ${inbound.join(' · ')}`, 'system');
       if (shelf.length) log(`SHELF — ${shelf.length} reference volume(s): ${shelf.join(' · ')}`, 'system');
       log('cycle records with ] and [ · open <designation> opens one · next jumps to the next outstanding field.', 'system');
+      log('reading, searching and refused commits take station time. the shift closes at 1600. man clock has the rates.', 'system');
       if (unreadCount() > 0) log(`MAIL — ${unreadCount()} unread. type mail.`, 'system');
     }
   });
@@ -199,15 +205,21 @@
       else printXrefPage();
       return;
     }
+    if (!spend(SEARCH_MIN)) {
+      log(`xref: ${AFTER_HOURS}`, 'reject');
+      return;
+    }
     const hits = concordance(a);
     xrefHits = hits;
     xrefShown = 0;
     if (hits.length === 0) {
       log(`XREF "${a}" — 0 occurrences in reachable records.`, 'system');
+      announceClock();
       return;
     }
     log(`XREF "${a}" — ${hits.length} occurrence(s). \`xref <n>\` opens hit n and stakes its span:`, 'system');
     printXrefPage();
+    announceClock();
   }
 
   // ── Mail / notes / the shift end (v3 Phase 1) ─────────────────────────────
@@ -367,9 +379,16 @@
       }
       ids.push(id);
     }
+    // Comparing two records is reading them both.
+    if (!spend(ids[0] === ids[1] ? readingMin(ids[0]) : readingMin(ids[0]) + readingMin(ids[1]))) {
+      log(`diff: ${AFTER_HOURS}`, 'reject');
+      return;
+    }
+    ids.forEach(markFileRead);
     // Operands validated above, so diffRecords cannot throw here.
     diffView = { a: ids[0], b: ids[1], rows: diffRecords(ids[0], ids[1]) };
     log(`DIFF ${ids[0]} · ${ids[1]} on screen — differences marked. ESC or any navigation returns to the record.`, 'system');
+    announceClock();
   }
 
   // ── Command recall and completion (sprint A) ──────────────────────────────
@@ -471,6 +490,9 @@
         for (const line of page) log(line, 'system');
         break;
       }
+      case 'clock':
+        log(`${clockTime()} — ${shiftOver() ? AFTER_HOURS.replace('1600. ', '') : `${SHIFT_MIN - session.minutes} min left in the shift. man clock lists what takes time.`}`, 'system');
+        break;
       case 'status':
         for (const line of statusLines()) log(line, 'system');
         break;
@@ -537,10 +559,11 @@
         // rule (P3-8/P3-11): no AMBER string names the intruder — its verb still
         // dispatches below, undocumented (AMBER has no record of it); the violet
         // button is the entity's own chrome and carries its own discoverability.
-        log('COMMANDS — open <n|record> · next [doc] · prepare · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · docket [record] · status · log [field] · verify · mail [n] · note [text] · notes · end · prov · man [cmd] · help', 'system');
+        log('COMMANDS — open <n|record> · next [doc] · prepare · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · docket [record] · clock · status · log [field] · verify · mail [n] · note [text] · notes · end · prov · man [cmd] · help', 'system');
         log('  man <cmd> holds the page for each command. bare man lists the pages on file.', 'system');
         log('  xref lists every reachable record carrying a word; xref <n> opens hit n and stakes its span. diff renders two records side by side.', 'system');
         log('  ls lists the holdings. docket is the worksheet of fields. status reports the day. log is the reconstruction ledger; log <field> prints its slip. verify is transmittal QC.', 'system');
+        log('  reading, searching and refused commits take station time. the shift closes at 1600. man clock has the rates.', 'system');
         log('LINE — ↑ ↓ recall typed lines · TAB completes a command or a listed designation · ENTER on an empty line stakes selected text', 'system');
         log('KEYS — j/k step field · [ / ] step record · n next outstanding field · c forge citation', 'system');
         log('To restore a field: PREPARE UNREDACTION on it, then read anywhere and forge citations — the prepared field is pinned and cannot be knocked loose by browsing. Select which citations ground it, type the word, INITIATE. AMBER judges at commit. A cited commit costs nothing.', 'system');
@@ -634,7 +657,7 @@
 <section class="amber crt-scan corrupt-{corruptBand}" style="--corrupt: {corrupt}">
   <header class="amber-bar mod" style="--d: 0s">
     <span class="sys">▌AMBER · ARCHIVE MANAGEMENT &amp; BATCH ENTRY RESOURCE</span>
-    <span class="day" title="the 0400 consignment day — 1600 is the erasure">DAY {session.day}</span>
+    <span class="day" class:late={session.minutes >= SHIFT_MIN - LAST_HOUR_MIN} title="station time. the shift closes at 1600 (man clock)">DAY {session.day} · {clockTime()}</span>
     <!-- The tally counts the restoration target — the records scheduled for
          transmittal — so it agrees with `verify` and with the ending's "n of n".
          It used to count the self-file's fields too (28 against the ending's 23,
@@ -994,6 +1017,7 @@
   }
   .amber-bar .sys { color: var(--amber-fg); }
   .amber-bar .day { color: var(--amber-green); border: 1px solid var(--amber-edge); padding: 0 0.4ch; border-radius: 1px; }
+  .amber-bar .day.late { color: var(--amber-red); border-color: var(--amber-red); }
   .amber-bar .prog { margin-left: auto; color: var(--amber-fg-dim); }
   .amber-bar .via {
     color: var(--amber-fg-faint);

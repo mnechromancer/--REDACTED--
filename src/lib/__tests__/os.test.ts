@@ -163,11 +163,11 @@ describe('lsLines — shelf + consignments, day-gated', () => {
     const lines = lsLines();
     expect(lines).toEqual([
       'SHELF — 1 reference volume(s)',
-      '  REF-01 · Reference',
+      '  REF-01 · Reference · 5 min',
       'CONSIGNMENT — DAY 1 — 3 record(s)',
-      '  SCP-41B-101 · Euclid · 0/2 fields restored',
-      '  SCP-41B-102 · withheld · 0/1 fields restored',
-      '  SCP-41B-000 · Keter · NOT SCHEDULED FOR TRANSMITTAL',
+      '  SCP-41B-101 · Euclid · 0/2 fields restored · 5 min',
+      '  SCP-41B-102 · withheld · 0/1 fields restored · 5 min',
+      '  SCP-41B-000 · Keter · NOT SCHEDULED FOR TRANSMITTAL · 5 min',
     ]);
     // the day-2 record has not arrived
     expect(lines.join('\n')).not.toContain('SCP-41B-201');
@@ -187,7 +187,7 @@ describe('lsLines — shelf + consignments, day-gated', () => {
 
   it("filter 'shelf' lists only the shelf; the shelf line carries no field counts", () => {
     const lines = lsLines('shelf');
-    expect(lines).toEqual(['SHELF — 1 reference volume(s)', '  REF-01 · Reference']);
+    expect(lines).toEqual(['SHELF — 1 reference volume(s)', '  REF-01 · Reference · 5 min']);
     expect(lines.join('\n')).not.toContain('fields');
   });
 
@@ -204,7 +204,7 @@ describe('lsLines — shelf + consignments, day-gated', () => {
 
   it('prints object_class verbatim — a "withheld" class-word puzzle is never substituted', () => {
     const line = lsLines().find((l) => l.includes('SCP-41B-102'));
-    expect(line).toBe('  SCP-41B-102 · withheld · 0/1 fields restored');
+    expect(line).toBe('  SCP-41B-102 · withheld · 0/1 fields restored · 5 min');
   });
 
   it('field counts move as slots restore — a propagated field counts as restored', () => {
@@ -220,7 +220,7 @@ describe('lsLines — shelf + consignments, day-gated', () => {
 describe('statusLines — day, censuses, the irregularity index', () => {
   it('a fresh day 1 reads NOMINAL with everything outstanding', () => {
     expect(statusLines()).toEqual([
-      'STATUS — DAY 1',
+      'STATUS — DAY 1 · 0400',
       'CONSIGNMENT — 3 record(s) mounted',
       'FIELDS — 0 restored · 3 outstanding · 0 struck',
       'TRANSMITTAL — 0 of 2 record(s) eligible',
@@ -265,9 +265,9 @@ describe('statusLines — day, censuses, the irregularity index', () => {
     expect(lines).toContain('CONTAINMENT BREACH IN EFFECT');
   });
 
-  it('the day header is event-based — no wall clock, just the day', () => {
+  it('the header is the day and the station time', () => {
     session.day = 2;
-    expect(statusLines()[0]).toBe('STATUS — DAY 2');
+    expect(statusLines()[0]).toBe('STATUS — DAY 2 · 0400');
     expect(statusLines().join('\n')).not.toMatch(/\d{1,2}:\d{2}/); // no clock time anywhere
   });
 });

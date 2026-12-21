@@ -57,6 +57,9 @@
     consignmentComplete,
     focusWord,
     isCiteTail,
+    spend,
+    announceClock,
+    AFTER_HOURS,
     bringIntoView,
     openFile,
     nudge,
@@ -64,6 +67,7 @@
   } from '../lib/ui.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
   import { session } from '../lib/session.svelte.ts';
+  import { REFUSAL_MIN, shiftOver } from '../lib/clock.ts';
   import { quippyGhost } from '../lib/quippy.svelte.ts';
 
   // The typed word for the field currently being prepared.
@@ -199,7 +203,13 @@
     }
     if (!prepare.ref || !word.trim()) return;
     const targetRef = prepare.ref;
+    if (shiftOver()) {
+      // Not judged, so not a refusal of the word.
+      reject('E40', AFTER_HOURS, targetRef);
+      return;
+    }
     const r = commitWithCitations(targetRef, word.trim(), selected);
+    if (!r.ok) spend(REFUSAL_MIN);
     if (r.ok) {
       const how = isInference
         ? `grounded ${r.grounded}/${r.threshold}`
@@ -219,7 +229,7 @@
       // send the view elsewhere — that authored beat wins on the first commit; every
       // later commit routes back to the solved record via this line.
       const solvedIn = splitRef(targetRef).item;
-      if (solvedIn !== ui.activeFile) openFile(solvedIn);
+      if (solvedIn !== ui.activeFile) openFile(solvedIn, true);
       // Then the record's next blank, or the word just restored when it was the last one
       // (it used to fall back to the record's first field — playtest 2026-12-21).
       if (redactedSpansOf(solvedIn).length === 0) focusSpan(targetRef);
@@ -241,6 +251,7 @@
       } else if (deskClear()) {
         log('QC — every scheduled field on the desk is restored. `end` closes the shift.', 'ok');
       }
+      announceClock();
       // Quippy's uninvited first contact rides the player's FIRST honest commit
       // (decision v3-C) — it watches the verb land, then makes its case.
       noteHonestCommit(targetRef);
@@ -252,10 +263,12 @@
       // filled field's line is on screen, and xref lists it). The plain E21 said no
       // citation carries the word, which the screen contradicts — name the real fault.
       reject('E23', OWN_RECORD_LINE, targetRef);
+      announceClock();
       noteRefusal(targetRef, false);
     } else {
       const reason = r.reason ?? 'uncited';
       reject(REASON_CODE[reason], REASON_LINE[reason], targetRef);
+      announceClock();
       // A second refusal of the same field is where the easy tool steps in
       // (ui.noteRefusal — rationed; never for E30).
       noteRefusal(targetRef, r.reason === 'ungroundable');

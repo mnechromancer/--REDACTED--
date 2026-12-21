@@ -32,6 +32,9 @@ export const session = $state<{
   quippyMet: boolean;
   quippyMetDay: number | null;
   day: number;
+  /** Station minutes worked since 0400 (clock.ts), and the records read this shift. Both start over each day. */
+  minutes: number;
+  read: string[];
   notes: string[];
   /**
    * The record each note was written on (parallel to `notes`; null = written with
@@ -69,6 +72,8 @@ export const session = $state<{
   quippyMet: false,
   quippyMetDay: null,
   day: 1,
+  minutes: 0,
+  read: [],
   notes: [],
   noteAt: [],
   kept: null,
@@ -111,6 +116,8 @@ export function advanceDay(): void {
   session.notes = [];
   session.noteAt = [];
   session.day += 1;
+  session.minutes = 0;
+  session.read = [];
 }
 
 /** Reset for a fresh run (called from App beside loadCorpus). */
@@ -119,6 +126,8 @@ export function resetSession(): void {
   session.quippyMet = false;
   session.quippyMetDay = null;
   session.day = 1;
+  session.minutes = 0;
+  session.read = [];
   session.notes = [];
   session.noteAt = [];
   session.kept = null;
