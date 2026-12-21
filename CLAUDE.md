@@ -64,7 +64,9 @@ word/phrase, immutable, original), `grounding` (`teaching{citeIn[]}` | `inferenc
 (each must also be a body `[[wikilink]]`), `breach_effect`, `entity_self` (exactly one
 `true`: `SCP-41B-000`), `collection?: local|inbound` (shelf = unredacted, zero anchors,
 always reachable, cites need no xref; batch = redacted, mounted by `day?`; both default
-inbound/day-1). Designations: shelf `REF-##` at Site-81C; inbound `SCP-41B-###` in
+inbound/day-1), `sealed?` (`## title` → day; the section is bars until then — the
+self-file opens by day), `class_anchor?` (the class-word slot; header/`ls` print its
+value once filled). Designations: shelf `REF-##` at Site-81C; inbound `SCP-41B-###` in
 hundred-blocks by day (day 1 = 101–104). A slot's own file must never hold its truth in
 the clear (the pane header renders `object_class` — a class-word puzzle uses `"withheld"`).
 Reachability = the day gate: every mounted file is openable; xrefs are

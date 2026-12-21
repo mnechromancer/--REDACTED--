@@ -15,7 +15,7 @@
 // inference is the only spend — exposure rises on insertion, and there is no
 // separate stability resource. Truth never moves; the player edits only `overlay`.
 
-import type { Corpus, OverlayEntry, Anchor, Via, ForgedCitation } from './corpus.ts';
+import type { Corpus, OverlayEntry, Anchor, Via, ForgedCitation, ScpFile } from './corpus.ts';
 
 // ── State ──────────────────────────────────────────────────────────────
 // `corpus` is immutable after load; everything else is the mutable board state.
@@ -65,6 +65,87 @@ export function isReachable(item: string): boolean {
   const file = corpus[item];
   if (!file) return false;
   return dayOf(file) <= session.day;
+}
+
+// ── Sealed sections (2026-12 — the self-file no longer arrives readable) ─────
+// A file may declare `sealed: { "<## title>": day }`. Until that day's mount, the
+// section is withheld IN THE COPY: its heading and every paragraph render as bars.
+// Everything downstream reads the body through `readableBody`, so one rule holds
+// everywhere — what is not on screen is not in the concordance, not in `diff`, not
+// a link to follow, and not a field to work (a sealed section's slots have no
+// token on screen, so `visibleAnchorIds` drops them from traversal). Truth and
+// the authored body are untouched; this is a view, like the overlay is.
+
+/** What a sealed heading and a sealed paragraph print as. Carries no letters. */
+export const SEAL_BAR = '████████████████████████████████';
+
+/** At most this many paragraph bars per sealed section — length is not a clue. */
+const SEAL_MAX_BARS = 3;
+
+/** Is the `## title` section of `file` still withheld today? */
+export function isSealed(file: ScpFile, title: string): boolean {
+  const day = file.sealed?.[title];
+  return day !== undefined && day > session.day;
+}
+
+/** Titles of `file`'s sections that first read in the clear on exactly `day`. */
+export function sectionsUnsealedOn(file: ScpFile, day: number): string[] {
+  return Object.entries(file.sealed ?? {})
+    .filter(([, d]) => d === day)
+    .map(([title]) => title);
+}
+
+/**
+ * The body as today's copy carries it: sealed sections replaced by bars. A file
+ * with nothing sealed today returns its authored body unchanged (same string).
+ */
+export function readableBody(file: ScpFile): string {
+  if (!file.sealed || !Object.keys(file.sealed).some((t) => isSealed(file, t))) return file.body;
+  const out: string[] = [];
+  let sealedNow = false;
+  let bars = 0;
+  let inPara = false;
+  for (const line of file.body.split('\n')) {
+    if (line.startsWith('## ')) {
+      sealedNow = isSealed(file, line.slice(3).trim());
+      bars = 0;
+      inPara = false;
+      out.push(sealedNow ? `## ${SEAL_BAR.slice(0, 12)}` : line);
+      continue;
+    }
+    if (!sealedNow) {
+      out.push(line);
+      continue;
+    }
+    if (line.trim() === '') {
+      inPara = false;
+      out.push('');
+    } else if (!inPara) {
+      inPara = true;
+      if (bars++ < SEAL_MAX_BARS) out.push(SEAL_BAR);
+    }
+  }
+  return out.join('\n');
+}
+
+/** Ids of `file`'s anchors whose slot is on screen today (not inside a sealed section). */
+export function visibleAnchorIds(file: ScpFile): Set<string> {
+  const ids = new Set<string>();
+  for (const m of readableBody(file).matchAll(/⟦([^⟧]+)⟧/g)) ids.add(m[1].trim());
+  return ids;
+}
+
+/**
+ * What the pane header and `ls` print for a record's class. Verbatim, except for a
+ * record that names its `class_anchor`: once that field holds a value the class is
+ * on screen in the body, so the header stops saying "withheld" (playtest 2026-12).
+ * It prints whatever the field READS — a struck lie included; the header never
+ * knows better than the page.
+ */
+export function classLabel(file: ScpFile): string {
+  if (!file.class_anchor) return file.object_class;
+  const slot = resolveSlot(makeRef(file.item, file.class_anchor));
+  return slot.state === 'redacted' ? file.object_class : slot.text;
 }
 
 /** The set of reachable file ids under the current day. */
@@ -262,6 +343,12 @@ export function isUngroundable(ref: string): boolean {
  * Distinct grounding spans are de-duplicated by (item, lowercased text) so the same
  * span staked twice can't inflate an inference meter.
  */
+/** The form a typed word and a truth are compared in: trimmed, case-folded, inner
+ * whitespace collapsed, one leading article dropped. Never used for grounding. */
+export function recallKey(word: string): string {
+  return word.trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(?:the|an|a) (?=\S)/, '');
+}
+
 export function commitWithCitations(
   ref: string,
   value: string,
@@ -271,7 +358,12 @@ export function commitWithCitations(
   const anchor = anchorOf(ref);
   // Single-word primitive: the only correct value is the truth word, matched
   // case-insensitively (recall, not a spelling drill — see the doc comment above).
-  if (value.trim().toLowerCase() !== anchor.truth.trim().toLowerCase()) {
+  // A leading article is not part of the recall either (playtest 2026-12: "Sixth
+  // Gallery" was refused where the held phrase is "the Sixth Gallery", with nothing
+  // on screen to say why — the bar is fixed-width by design). The comparison drops
+  // one leading the/a/an from BOTH sides; the committed value is still the authored
+  // truth, and grounding is still judged against the authored phrase.
+  if (recallKey(value) !== recallKey(anchor.truth)) {
     return { ok: false, reason: 'wrong-word' };
   }
 

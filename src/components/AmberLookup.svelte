@@ -23,6 +23,8 @@
     isUngroundable,
     corroborates,
     commitWithCitations,
+    endState,
+    spanContainsWord,
     splitRef,
     type CommitReason,
   } from '../lib/game.svelte.ts';
@@ -40,6 +42,9 @@
     selectedCitations,
     toggleSelected,
     noteHonestCommit,
+    noteRefusal,
+    clearRefusals,
+    consignmentComplete,
     focusWord,
     openFile,
   } from '../lib/ui.svelte.ts';
@@ -58,9 +63,18 @@
   const ungroundable = $derived(ref ? isUngroundable(ref) : false);
   const isInference = $derived(anchor?.grounding.kind === 'inference');
   const threshold = $derived(anchor?.grounding.kind === 'inference' ? anchor.grounding.threshold : 0);
+  // A field already reading its word with a citation on file (an AMBER commit, or
+  // the annex of one) has nothing left to prepare. The panel used to keep offering
+  // PREPARE UNREDACTION on it — after every commit, and first thing each morning on
+  // yesterday's finished record (playtest 2026-12). An uncited or struck field stays
+  // preparable: re-deriving it is real work.
+  const settled = $derived(
+    (slot?.state === 'inserted' || slot?.state === 'propagated') && slot?.via !== 'quippy',
+  );
   const fillable = $derived(
-    slot?.state === 'redacted' || slot?.state === 'inserted' ||
-    slot?.state === 'propagated' || slot?.state === 'truth-contradiction',
+    !settled &&
+      (slot?.state === 'redacted' || slot?.state === 'inserted' ||
+        slot?.state === 'propagated' || slot?.state === 'truth-contradiction'),
   );
 
   // The live pane selection (the raw material the FORGE button stakes).
@@ -89,8 +103,14 @@
   // one-shot counter bumped only inside forgeCitation, so a mere ref change (opening
   // another record, stepping fields) never steals focus here — only an explicit forge does.
   let wordEl = $state<HTMLInputElement | null>(null);
+  // One exception (playtest 2026-12): a field that needs SEVERAL spans is not ready
+  // for its word after the first one. Taking the keyboard there dropped the player's
+  // next `xref <n>` into the WORD box. Focus moves only once the staked case reaches
+  // the field's threshold — the same count the GROUNDING meter already shows.
   $effect(() => {
-    if (focusWord.token > 0 && prepare.ref) wordEl?.focus();
+    if (focusWord.token === 0 || !prepare.ref) return;
+    if (isInference && groundedNow < threshold) return;
+    wordEl?.focus();
   });
 
   function forge() {
@@ -108,6 +128,9 @@
     ungroundable:
       'E30 REJECT — no reachable record grounds this field yet. open the records it cross-references. commit aborted.',
   };
+
+  const OWN_RECORD_LINE =
+    'E23 REJECT — a record cannot ground its own field. cite the word where it stands in another record. commit aborted.';
 
   function initiate() {
     if (!prepare.ref || !word.trim()) return;
@@ -133,11 +156,33 @@
       // can ground more than one field, so staked citations survive).
       cancelPrepare();
       word = '';
+      clearRefusals();
+      // The last field. The run does not end on this keystroke: QC reports the
+      // consignment complete and the shift closes the way every shift closes.
+      const done = endState();
+      if (done.outcome === 'loop-broken') {
+        log(`QC — ${done.restored} of ${done.total} scheduled fields restored, each on a citation. \`end\` transmits the consignment.`, 'ok');
+      } else if (done.outcome === 'playing' && consignmentComplete(done)) {
+        // Complete, but not by citation alone. AMBER reports the count it can see.
+        log(`QC — ${done.restored} of ${done.total} scheduled fields restored. \`end\` transmits the consignment.`, 'ok');
+      }
       // Quippy's uninvited first contact rides the player's FIRST honest commit
       // (decision v3-C) — it watches the verb land, then makes its case.
       noteHonestCommit(targetRef);
+    } else if (
+      (r.reason === 'uncited' || r.reason === 'insufficient') &&
+      selected.some((c) => c.item === splitRef(targetRef).item && spanContainsWord(c.text, anchorOf(targetRef).truth))
+    ) {
+      // The staked span carries the word but stands in the field's OWN record (a
+      // filled field's line is on screen, and xref lists it). The plain E21 said no
+      // citation carries the word, which the screen contradicts — name the real fault.
+      log(OWN_RECORD_LINE, 'reject');
+      noteRefusal(targetRef, false);
     } else {
       log(REASON_LINE[r.reason ?? 'uncited'], 'reject');
+      // A second refusal of the same field is where the easy tool steps in
+      // (ui.noteRefusal — rationed; never for E30).
+      noteRefusal(targetRef, r.reason === 'ungroundable');
     }
   }
 
@@ -163,7 +208,12 @@
   </div>
 
   {#if ref && anchor}
-    {#if ungroundable}
+    {#if settled && !prepare.ref}
+      <p class="note subdued">
+        FIELD RESTORED. Citation on file. `next` steps to the next outstanding field;
+        `next doc` to the next record.
+      </p>
+    {:else if ungroundable}
       <p class="note orphan">
         NO REACHABLE RECORD GROUNDS THIS FIELD. It depends on records you have not opened.
         Follow its cross-references until the word stands somewhere, then forge a citation.

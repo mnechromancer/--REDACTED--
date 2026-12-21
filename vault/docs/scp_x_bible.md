@@ -13,6 +13,10 @@ placement: `site_41b.md`. Mechanics: `spec_game.md` §5.2. Prior versions in `ar
 - **Identity:** SCP-X is **Quippy**, the corpus's one fully redacted entry, `SCP-41B-000`,
   `entity_self: true`. It calls itself "Quippy" as a deliberate mislead — the player should
   not immediately connect the friendly assistant to the redacted center of the corpus.
+  The self-file therefore **arrives redacted in full and opens by day** (`sealed:` —
+  2026-12): day 1 shows only the title, class line and warning; day 2 what it is and
+  where it came from; day 3 the overlay named, the predecessor, and the win stated as
+  containment. The player meets Quippy before the file names it.
 - **Form:** when it addresses the player it presents as a **paperclip with diamondback
   (rattlesnake) patterning** — the helpful-assistant icon of the era, wrong in a way that
   takes a while to name. Pushy, over-helpful, ingratiating.

@@ -9,12 +9,16 @@
   // always available, which is the whole thesis.
   import { anchorOf, resolveSlot, exposure, isReachable } from '../lib/game.svelte.ts';
   import { insert } from '../lib/game.svelte.ts';
+  import { untrack } from 'svelte';
   import { ui, dismissQuippy, spanLabel } from '../lib/ui.svelte.ts';
+  import { session } from '../lib/session.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
   import {
     quippyBand,
     quippySuggestions,
-    QUIPPY_GREETING,
+    quippyGreeting,
+    quippyMorningLine,
+    QUIPPY_STRUGGLE,
     QUIPPY_FIRST_CONTACT,
     quippyFillLine,
     day2TellEligible,
@@ -60,7 +64,46 @@
     }
   });
 
-  const greeting = $derived(inIntro ? introLine : day2TellLive ? QUIPPY_DAY2_GREETING : QUIPPY_GREETING[band]);
+  // The two rationed later entrances (quippy.svelte.ts, "The uninvited returns").
+  // The morning line is composed ONCE, when the entrance opens: it quotes a word off
+  // the board, and must not reword itself mid-sentence if the board changes under it.
+  const hasLure = $derived(!!(ref && fillable && anchorOf(ref).lure));
+  let morningLine = $state<string | null>(null);
+  $effect(() => {
+    if (ui.mode === 'quippy' && ui.quippyReason === 'morning') {
+      if (morningLine === null && session.day === 2) morningLine = untrack(quippyMorningLine);
+    } else {
+      morningLine = null;
+    }
+  });
+  // On an entrance nobody asked for, the word stays in its pocket until the player
+  // asks to see it. A summon is a request; an interruption is not — putting the
+  // answer on an honest player's screen unasked would hand it over for free, and
+  // they could not unsee it. One click to look, a second to take: the look is the
+  // first concession, and it is theirs to make. (First contact keeps its authored
+  // five-beat pitch and offers at the end of it, as before.)
+  const uninvited = $derived(ui.quippyReason === 'struggle' || ui.quippyReason === 'morning');
+  let shown = $state(false);
+  $effect(() => {
+    if (ui.mode !== 'quippy') shown = false;
+  });
+  const withheld = $derived(uninvited && !shown && band !== 'post-breach');
+
+  const struggleLine = $derived(
+    ui.quippyReason === 'struggle' && band !== 'post-breach' ? QUIPPY_STRUGGLE[band] : null,
+  );
+
+  const greeting = $derived(
+    inIntro
+      ? introLine
+      : struggleLine
+        ? struggleLine
+        : ui.quippyReason === 'morning' && morningLine
+          ? morningLine
+          : day2TellLive
+            ? QUIPPY_DAY2_GREETING
+            : quippyGreeting(band, hasLure),
+  );
 
   // Quippy's pitch on the CURRENT slot's reading (S5 — per-lure band copy, written
   // against each lure's specific wrongness). Undefined for unlured slots and at
@@ -73,14 +116,18 @@
   // a routine summon barely has to try (~0.4s: the player invited it). Both durations
   // share one @keyframes (percentages rescale to whichever animation-duration the
   // class below sets), so there's one glitch shape, just stretched or compressed.
-  const longEntrance = $derived(ui.quippyReason === 'first-contact');
+  const longEntrance = $derived(ui.quippyReason !== 'summon'); // every uninvited entrance forces its way in
 
   function advanceIntro() {
     if (!introDone) introStep += 1;
   }
 
   // Quippy's last spoken line after a fill (so the player hears it curdle).
+  // The line belongs to the field it was said over: it used to stay up after the
+  // cursor moved on, so a fresh blank opened with "There. Painless, wasn't it."
+  // already printed under it, before any click (playtest 2026-12).
   let lastLine = $state<string | null>(null);
+  let lastLineRef = $state<string | null>(null);
 
   function fill(value: string) {
     if (!ref) return;
@@ -89,6 +136,7 @@
     const propagated = insert(ref, value, 'quippy', (item) => isReachable(item));
     if (propagated.length) logPropagation(ref, propagated);
     lastLine = quippyFillLine(quippyBand());
+    lastLineRef = ref;
   }
 </script>
 
@@ -132,6 +180,17 @@
           </span>
           <button type="button" class="q-continue" onclick={advanceIntro}>continue ▸</button>
         </div>
+      {:else if offering && ref && fillable && withheld}
+        <div class="q-target">
+          <span class="lbl">field</span>
+          <span class="val">{spanLabel(ref)}</span>
+        </div>
+        <div class="q-suggestions">
+          <button type="button" class="q-cand" onclick={() => (shown = true)}>
+            <span class="ctext">I have it ready.</span>
+            <span class="oneclick" aria-hidden="true">show me ▸</span>
+          </button>
+        </div>
       {:else if offering && ref && fillable}
         <div class="q-target">
           <span class="lbl">field</span>
@@ -152,7 +211,7 @@
             </button>
           {/each}
         </div>
-        {#if lastLine}<p class="q-fillline {band}">{lastLine}</p>{/if}
+        {#if lastLine && lastLineRef === ref}<p class="q-fillline {band}">{lastLine}</p>{/if}
       {:else if offering && ref}
         <p class="q-settled">That one's settled already. Nothing there for me — find me a blank.</p>
       {:else if offering}

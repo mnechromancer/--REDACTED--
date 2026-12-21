@@ -11,7 +11,8 @@
 // matching what the pane's reference text carries.
 
 import { parseBody } from './parseBody.ts';
-import { corpus, makeRef, resolveSlot } from './game.svelte.ts';
+import { plainText } from './inlineMarkdown.ts';
+import { corpus, makeRef, resolveSlot, readableBody } from './game.svelte.ts';
 
 /** What a still-redacted slot contributes to rendered text (resolveSlot's bar). */
 export const REDACTION_BAR = '█████';
@@ -25,12 +26,15 @@ export function renderedText(item: string): string {
   const file = corpus[item];
   if (!file) return '';
   let out = '';
-  for (const seg of parseBody(file.body)) {
+  for (const seg of parseBody(readableBody(file))) {
     if (seg.kind === 'text') out += seg.text;
     else if (seg.kind === 'anchor') out += resolveSlot(makeRef(item, seg.id)).text;
     else out += seg.target;
   }
-  return out;
+  // The pane renders the source's markup rather than printing it, so the text
+  // these tools see drops it too (playtest 2026-12: xref hits and staked spans
+  // read `## Euclid` and `**Euclid**`). Line count and order are unchanged.
+  return plainText(out);
 }
 
 /** renderedText split into lines — the unit the concordance lists and `diff` aligns. */

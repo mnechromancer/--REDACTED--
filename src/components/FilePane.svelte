@@ -6,10 +6,11 @@
   // files). Slots render via SlotSpan; the in-flight citation commit lives in
   // AmberLookup, summoned by the terminal, not embedded per-slot.
   import type { ScpFile } from '../lib/corpus.ts';
-  import { isReachable, makeRef, overlay } from '../lib/game.svelte.ts';
+  import { isReachable, makeRef, overlay, readableBody, classLabel } from '../lib/game.svelte.ts';
   import { openFile, log, captureSelection, xrefLinksOf } from '../lib/ui.svelte.ts';
   import { parseBody } from '../lib/parseBody.ts';
-  import { bodyBlocks } from '../lib/bodyBlocks.ts';
+  import { bodyBlocks, type Inline } from '../lib/bodyBlocks.ts';
+  import type { InlineRun } from '../lib/inlineMarkdown.ts';
   import SlotSpan from './SlotSpan.svelte';
 
   let { file }: { file: ScpFile } = $props();
@@ -64,7 +65,11 @@
     prevCount = count;
   });
 
-  const blocks = $derived(accessible ? bodyBlocks(parseBody(file.body)) : []);
+  const blocks = $derived(accessible ? bodyBlocks(parseBody(readableBody(file))) : []);
+
+  // A record with no marginalia gives the gutter back to the prose (playtest 2026-12:
+  // the body held to half the pane beside an empty reserved margin).
+  const hasMargin = $derived(blocks.some((b) => b.kind === 'margin'));
 
   // Number each cross-reference the way `open <n>` expects (body order, de-duplicated),
   // so the prose shows "[2] SCP-41B-005" and the keyboard player types `open 2`. This is
@@ -91,7 +96,7 @@
       <span class="site">{file.site}</span>
     {:else}
       <span class="doc-tag">RECORD</span><span class="item">{file.item}</span>
-      <span class="meta">CLASS {file.object_class}{#if file.entity_self} · SELF-FILE{/if}</span>
+      <span class="meta">CLASS {classLabel(file)}{#if file.entity_self} · SELF-FILE{/if}</span>
       <span class="site">{file.site}</span>
     {/if}
     {#if pulsing}<span class="ripple-tag" aria-hidden="true">◂ XREF UPDATED</span>{/if}
@@ -106,26 +111,30 @@
     <!-- Two columns: the record body, and a margin gutter where the post's marginalia
          render (a `> ` blockquote in the source). Margin notes sit in the gutter in
          document flow order, not inline (the Phase-2 visual miss, now fixed). -->
-    <article class="body" bind:this={bodyEl}>
+    {#snippet styled(runs: InlineRun[])}{#each runs as r, k (k)}{#if r.bold && r.italic}<strong><em>{r.text}</em></strong>{:else if r.bold}<strong>{r.text}</strong>{:else if r.italic}<em>{r.text}</em>{:else}{r.text}{/if}{/each}{/snippet}
+    {#snippet inline(inlines: Inline[])}{#each inlines as inl, j (j)}{#if inl.kind === 'anchor'}<SlotSpan
+          ref={makeRef(file.item, inl.id)}
+        />{:else if inl.kind === 'wikilink'}<button
+          type="button"
+          class="wikilink"
+          title="open {inl.target} — or type: open {linkNo.get(inl.target)}"
+          onclick={() => followLink(inl.target)}
+          ><span class="link-no" aria-hidden="true">{linkNo.get(inl.target)}</span>{inl.target}</button
+        >{:else}{@render styled(inl.runs)}{/if}{/each}{/snippet}
+    <article class="body" class:no-gutter={!hasMargin} bind:this={bodyEl}>
       {#each blocks as block, i (i)}
         {#if block.kind === 'h1'}
-          <h1 class="col-main">{#each block.runs as r (r)}{#if r.bold}<strong>{r.text}</strong>{:else}{r.text}{/if}{/each}</h1>
+          <h1 class="col-main">{@render styled(block.runs)}</h1>
         {:else if block.kind === 'h2'}
-          <h2 class="col-main">{#each block.runs as r (r)}{#if r.bold}<strong>{r.text}</strong>{:else}{r.text}{/if}{/each}</h2>
+          <h2 class="col-main">{@render styled(block.runs)}</h2>
         {:else if block.kind === 'object-class'}
-          <p class="object-class col-main">{#each block.runs as r (r)}{#if r.bold}<strong>{r.text}</strong>{:else}{r.text}{/if}{/each}</p>
+          <p class="object-class col-main">{@render styled(block.runs)}</p>
         {:else if block.kind === 'margin'}
-          <aside class="margin-note col-gutter" aria-label="archivist margin note">{#each block.runs as r (r)}{#if r.bold}<strong>{r.text}</strong>{:else}{r.text}{/if}{/each}</aside>
+          <aside class="margin-note col-gutter" aria-label="archivist margin note">{@render styled(block.runs)}</aside>
+        {:else if block.kind === 'item'}
+          <p class="col-main item"><span class="item-marker">{block.marker === '-' ? '–' : block.marker}</span>{' '}<span class="item-text">{@render inline(block.inlines)}</span></p>
         {:else}
-          <p class="col-main">{#each block.inlines as inl, j (j)}{#if inl.kind === 'anchor'}<SlotSpan
-                ref={makeRef(file.item, inl.id)}
-              />{:else if inl.kind === 'wikilink'}<button
-                type="button"
-                class="wikilink"
-                title="open {inl.target} — or type: open {linkNo.get(inl.target)}"
-                onclick={() => followLink(inl.target)}
-                ><span class="link-no" aria-hidden="true">{linkNo.get(inl.target)}</span>{inl.target}</button
-              >{:else}{#each inl.runs as r (r)}{#if r.bold}<strong>{r.text}</strong>{:else}{r.text}{/if}{/each}{/if}{/each}</p>
+          <p class="col-main">{@render inline(block.inlines)}</p>
         {/if}
       {/each}
     </article>
@@ -191,6 +200,7 @@
     color: var(--amber-fg);
     font-size: 1.2rem;
   }
+  .body.no-gutter { grid-template-columns: minmax(0, 1fr); column-gap: 0; }
   .col-main { grid-column: 1; }
   .col-gutter { grid-column: 2; }
   @media (max-width: 58rem) {
@@ -219,6 +229,13 @@
   }
   .body h2::before { content: '§ '; color: var(--amber-fg-faint); }
   .body p { margin: 0 0 0.65rem; }
+  /* A list line (`- ` / `1. `): a hanging marker, tighter than a paragraph so a
+     manifest reads as one list. The marker is real text (it is in the selection). */
+  .body p.item { display: flex; gap: 0.6ch; margin: 0 0 0.2rem; padding-left: 1ch; }
+  .body p.item .item-marker { flex: none; color: var(--amber-fg-dim); }
+  .body p.item .item-text { min-width: 0; }
+  .body p.item + :not(.item) { margin-top: 0.65rem; }
+  .body em { font-style: italic; }
   .body p.object-class { color: var(--amber-fg-dim); font-size: 1rem; margin-bottom: 0.9rem; }
 
   /* Marginalia: a note in the post's hand, set in the right margin beside the passage
@@ -269,6 +286,9 @@
   .wikilink:hover { color: #ffd27a; border-bottom-color: var(--amber-fg); }
   /* The reference number: how the keyboard player addresses this link (`open <n>`). */
   .link-no {
+    /* a keyboard affordance, not record text: keep it out of staked selections */
+    user-select: none;
+    -webkit-user-select: none;
     display: inline-block;
     margin-right: 0.4ch;
     padding: 0 0.35ch;

@@ -20,6 +20,7 @@ import {
   resolveSlot,
   dayOf,
   collectionOf,
+  classLabel,
 } from './game.svelte.ts';
 import { session } from './session.svelte.ts';
 import type { ScpFile } from './corpus.ts';
@@ -73,7 +74,9 @@ function mountedInbound(): ScpFile[] {
 // A SHELF section (local reference volumes — zero anchors by construction, so no
 // field counts) and one CONSIGNMENT section per mounted day, ascending. The
 // object_class prints VERBATIM: a class-word puzzle authors the header as "withheld"
-// (CLAUDE.md schema rule), and substituting anything here would leak or lie.
+// (CLAUDE.md schema rule), and substituting anything here would leak or lie. The
+// one exception is classLabel's: a record that names its class_anchor prints what
+// that field READS once it reads anything — the word is on the page by then.
 
 /**
  * `ls` — list the holdings. `filter` narrows to one section: 'shelf' (the local
@@ -100,7 +103,7 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
       lines.push(`CONSIGNMENT — DAY ${d} — ${recs.length} record(s)`);
       for (const f of recs) {
         const c = fieldCensus(f);
-        lines.push(`  ${f.item} · ${f.object_class} · ${c.restored}/${c.total} fields restored`);
+        lines.push(`  ${f.item} · ${classLabel(f)} · ${c.restored}/${c.total} fields restored`);
       }
     }
   }

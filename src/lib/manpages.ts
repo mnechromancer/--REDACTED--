@@ -36,9 +36,10 @@ export const MAN: Record<string, string[]> = {
     'aliases: forge, c.',
   ],
   xref: [
-    'USAGE: xref <word> | xref <n>',
+    'USAGE: xref <word> | xref <n> | xref +',
     'the concordance. lists every reachable record whose readable text carries <word>.',
     'hits are numbered. xref <n> opens hit n and stakes its span into the workspace.',
+    'a long listing folds after twelve hits. xref + lists the next twelve.',
     'it finds occurrences of a word the operator supplies. it proposes nothing.',
     "coverage grows as reconstruction proceeds: a restored field's text is readable text.",
     'aliases: grep, search, s.',
@@ -72,6 +73,7 @@ export const MAN: Record<string, string[]> = {
   mail: [
     'USAGE: mail [n]',
     'lists the message file. mail <n> reads message n full-pane.',
+    'inbound only. outbound station mail is working annotation and cancels at 1600, undelivered.',
     'any navigation returns to the record.',
     'alias: m.',
   ],
