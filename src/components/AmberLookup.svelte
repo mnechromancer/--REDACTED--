@@ -43,6 +43,11 @@
     removeCitation,
     prepare,
     beginPrepare,
+    prepareRefusal,
+    markUsed,
+    deskClear,
+    redactedSpansOf,
+    focusSpan,
     cancelPrepare,
     selectedCitations,
     toggleSelected,
@@ -86,6 +91,14 @@
         slot?.state === 'propagated' || slot?.state === 'truth-contradiction'),
   );
 
+  // Citations a commit has already gone out on fold behind one line, so the day's older
+  // evidence does not bury the case in hand (playtests 2 and 3). A folded one that is
+  // selected for the prepared field always shows; citing it again selects it.
+  let showUsed = $state(false);
+  const foldedCount = $derived(
+    workspace.citations.filter((c, i) => c.used && !prepare.selected.includes(i)).length,
+  );
+
   // The live pane selection (the raw material the FORGE button stakes).
   const sel = $derived(currentSelection());
 
@@ -121,7 +134,7 @@
   $effect(() => {
     if (focusWord.token === 0) return;
     untrack(() => {
-      listEl?.children[focusWord.index]?.scrollIntoView({ block: 'nearest' });
+      listEl?.querySelector(`[data-i="${focusWord.index}"]`)?.scrollIntoView({ block: 'nearest' });
       if (!prepare.ref || (isInference && groundedNow < threshold)) return;
       wordEl?.focus();
     });
@@ -197,9 +210,12 @@
       // whose first-contact routing (Quippy's uninvited entrance) may deliberately
       // send the view elsewhere — that authored beat wins on the first commit; every
       // later commit routes back to the solved record via this line.
-      if (splitRef(targetRef).item !== ui.activeFile) {
-        openFile(splitRef(targetRef).item);
-      }
+      const solvedIn = splitRef(targetRef).item;
+      if (solvedIn !== ui.activeFile) openFile(solvedIn);
+      // Then the record's next blank, or the word just restored when it was the last one
+      // (it used to fall back to the record's first field — playtest 2026-12-21).
+      if (redactedSpansOf(solvedIn).length === 0) focusSpan(targetRef);
+      markUsed(targetRef);
       // The unredaction is done — clear the PREPARE pin (not the workspace: a span
       // can ground more than one field, so staked citations survive).
       cancelPrepare();
@@ -213,6 +229,8 @@
       } else if (done.outcome === 'playing' && consignmentComplete(done)) {
         // Complete, but not by citation alone. AMBER reports the count it can see.
         log(`QC — ${done.restored} of ${done.total} scheduled fields restored. \`end\` transmits the consignment.`, 'ok');
+      } else if (deskClear()) {
+        log('QC — every scheduled field on the desk is restored. `end` closes the shift.', 'ok');
       }
       // Quippy's uninvited first contact rides the player's FIRST honest commit
       // (decision v3-C) — it watches the verb land, then makes its case.
@@ -321,10 +339,12 @@
       </div>
       <ul class="buffer" bind:this={listEl}>
         {#each workspace.citations as c, i (c.item + c.text + i)}
-          {#if prepare.ref}
+          {#if c.used && !showUsed && !prepare.selected.includes(i)}
+            <!-- folded -->
+          {:else if prepare.ref}
             {@const isSel = prepare.selected.includes(i)}
             {@const isSupport = corroborates(c, prepare.ref)}
-            <li class="cit selectable" class:selected={isSel} class:supports={isSupport}>
+            <li class="cit selectable" data-i={i} class:selected={isSel} class:supports={isSupport}>
               <button
                 type="button"
                 class="cit-btn"
@@ -339,7 +359,7 @@
               </button>
             </li>
           {:else}
-            <li class="cit">
+            <li class="cit" data-i={i}>
               <span class="src">{c.item}</span>
               <span class="quote">「{truncate(c.text)}」</span>
               <button type="button" class="drop" title="remove" onclick={() => removeCitation(i)}>✕</button>
@@ -347,6 +367,11 @@
           {/if}
         {/each}
       </ul>
+      {#if foldedCount > 0}
+        <button type="button" class="fold" aria-expanded={showUsed} onclick={() => (showUsed = !showUsed)}>
+          {showUsed ? '▾ hide' : '▸ show'} {foldedCount} already used
+        </button>
+      {/if}
     </div>
   {/if}
 
@@ -355,7 +380,7 @@
   <!-- UNREDACT — commit: either the entry point (PREPARE) or, once prepared, the
        word entry + INITIATE. -->
   {#if !prepare.ref}
-    {#if ref && fillable}
+    {#if ref && fillable && !prepareRefusal(ref)}
       <div class="divider" aria-hidden="true"></div>
       <div class="section unredact-section">
         <button type="button" class="prepare-btn" onclick={() => beginPrepare(ref)}>
@@ -555,6 +580,19 @@
     font: inherit; font-size: 0.85rem; padding: 0;
   }
   .cit .drop:hover { color: var(--slot-contradiction-fg, #e85d5d); }
+
+  .fold {
+    align-self: flex-start;
+    margin-top: 0.4rem;
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--amber-fg-dim, #8a6a2c);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .fold:hover { color: var(--amber-fg, #e8b24d); }
 
   /* PREPARE — the entry point into an unredaction. */
   .prepare-btn {

@@ -19,6 +19,9 @@ import {
   visibleAnchorIds,
   sectionsUnsealedOn,
   endState,
+  isUngroundable,
+  collectionOf,
+  corroborates,
   type EndState,
 } from './game.svelte.ts';
 import type { ForgedCitation } from './corpus.ts';
@@ -212,6 +215,28 @@ export const prepare = $state<{ ref: string | null; selected: number[] }>({ ref:
 export function beginPrepare(ref: string): void {
   prepare.ref = ref;
   prepare.selected = [];
+}
+
+/**
+ * Can `ref` be prepared? Null when it can, else AMBER's reason. One rule for the panel's
+ * button and the typed `prepare`. A field already on a citation has nothing left to
+ * prepare; an uncited or struck one does. The self-file's fields no record grounds are
+ * refused here — the panel used to say so and offer the button anyway (playtest 2026-12-21).
+ */
+export function prepareRefusal(ref: string): string | null {
+  const s = resolveSlot(ref);
+  if ((s.state === 'inserted' || s.state === 'propagated') && s.via !== 'quippy') {
+    return 'restored already. citation on file.';
+  }
+  if (corpus[splitRef(ref).item].entity_self && isUngroundable(ref)) {
+    return 'no reachable record grounds this field. not scheduled for transmittal.';
+  }
+  return null;
+}
+
+/** Mark the selected citations `ref` went out on, so the panel can fold them away. */
+export function markUsed(ref: string): void {
+  for (const c of selectedCitations()) if (corroborates(c, ref)) c.used = true;
 }
 
 /** Abandon the in-progress unredaction. The workspace itself is untouched. */
@@ -619,14 +644,44 @@ export function stepSpan(dir: 1 | -1): string | null {
   return ui.activeSpan;
 }
 
-/** Jump to the next still-redacted span across the active file, else announce done. */
+/** The scheduled records on the desk (mounted, not the self-file), in working order. */
+function desk(): string[] {
+  return Object.values(corpus)
+    .filter((f) => collectionOf(f) === 'inbound' && !f.entity_self && isReachable(f.item))
+    .map((f) => f.item)
+    .sort();
+}
+
+/** Nothing outstanding and nothing struck in any scheduled record mounted so far. */
+export function deskClear(): boolean {
+  return desk().every((item) =>
+    spansOf(item).every((ref) => {
+      const s = resolveSlot(ref).state;
+      return s === 'inserted' || s === 'propagated';
+    }),
+  );
+}
+
+/**
+ * Jump to the next still-redacted span: this record's, then the next record's that has
+ * one (never the self-file's — it is not scheduled). It used to stop at the record's end
+ * (playtest 2026-12-21), though the boot screen promises "the next outstanding field".
+ */
 export function nextRedacted(): string | null {
   const item = ui.activeFile;
   if (!item) return null;
   const todo = redactedSpansOf(item);
   if (todo.length === 0) {
-    log(`${item}: no redacted spans remain. \`next doc\` opens the next record.`, 'ok');
-    return null;
+    const ring = desk();
+    const at = ring.indexOf(item);
+    const after = [...ring.slice(at + 1), ...ring.slice(0, at + 1)];
+    const onward = after.find((id) => redactedSpansOf(id).length > 0);
+    if (!onward) {
+      log('no outstanding fields on the desk. `end` closes the shift.', 'ok');
+      return null;
+    }
+    openFile(onward);
+    return ui.activeSpan;
   }
   // pick the first redacted span after the cursor, wrapping
   const spans = spansOf(item);
@@ -747,9 +802,15 @@ export function endShift(): void {
     recopied,
   };
 
-  // The cursor: keep the open record if it survived the turnover; land on its next blank.
+  // The cursor: the new consignment's first record. The day used to open on yesterday's
+  // last one, so the morning entrance pitched a field already restored (playtest
+  // 2026-12-21). With nothing new mounted, keep the open record if it is still reachable.
   // (clearWorkspace above already dropped the held work slot — it is work-product.)
-  if (ui.activeFile && !isReachable(ui.activeFile)) {
+  const arrived = desk().find((id) => dayOf(corpus[id]) === day);
+  if (arrived) {
+    ui.activeFile = arrived;
+    focusSpan(firstRedactedSpan(arrived) ?? null);
+  } else if (ui.activeFile && !isReachable(ui.activeFile)) {
     ui.activeFile = null;
     ui.activeSpan = null;
   } else if (ui.activeFile) {

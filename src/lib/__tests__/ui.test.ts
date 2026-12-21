@@ -20,6 +20,8 @@ import {
   stepFile,
   stepSpan,
   nextRedacted,
+  deskClear,
+  prepareRefusal,
   redactedSpansOf,
   spansOf,
   amberProgress,
@@ -195,12 +197,31 @@ describe('redacted-span jumping', () => {
     expect(back).toBe(first);
   });
 
-  it('nextRedacted skips solved spans and announces when none remain', () => {
+  it('nextRedacted goes on to the next record with an outstanding field, then says so', () => {
     openFile('SCP-41B-001'); // single-span file
     insert(makeRef('SCP-41B-001', 'a1'), 'alpha', 'amber');
     const r = nextRedacted();
-    expect(r).toBeNull();
-    expect(terminal.lines.some((l) => l.tone === 'ok')).toBe(true);
+    expect(ui.activeFile).toBe('SCP-41B-002');
+    expect(r).toBe(makeRef('SCP-41B-002', 'a1'));
+    expect(deskClear()).toBe(false);
+    insert(makeRef('SCP-41B-002', 'a1'), 'beta', 'amber');
+    insert(makeRef('SCP-41B-002', 'a2'), 'gamma', 'amber');
+    insert(makeRef('SCP-41B-003', 'a1'), 'alpha', 'amber');
+    insert(makeRef('SCP-41B-003', 'a2'), 'delta', 'amber');
+    insert(makeRef('SCP-41B-003', 'a3'), 'epsilon', 'amber');
+    expect(deskClear()).toBe(true);
+    expect(nextRedacted()).toBeNull(); // the self-file still has a blank; it is never offered
+    expect(terminal.lines.at(-1)?.text).toContain('`end`');
+  });
+
+  it('prepareRefusal: a cited field is refused, an outstanding one is not', () => {
+    const ref = makeRef('SCP-41B-001', 'a1');
+    expect(prepareRefusal(ref)).toBeNull();
+    insert(ref, 'alpha', 'quippy');
+    expect(prepareRefusal(ref)).toBeNull(); // uncited: re-deriving it is real work
+    delete overlay[ref];
+    insert(ref, 'alpha', 'amber');
+    expect(prepareRefusal(ref)).toContain('restored already');
   });
 });
 

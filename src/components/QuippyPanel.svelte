@@ -31,8 +31,11 @@
   // can still pitch the blank the player left while they read the shelf.
   const ref = $derived(ui.activeSpan ?? ui.workSlot);
   const slot = $derived(ref ? resolveSlot(ref) : null);
+  // A field on a citation is settled: it used to be offered a fill over the player's own
+  // commit, and the "settled already" line never showed (playtest 2026-12-21).
   const fillable = $derived(
-    slot?.state === 'redacted' || slot?.state === 'inserted' || slot?.state === 'propagated',
+    slot?.state === 'redacted' ||
+      ((slot?.state === 'inserted' || slot?.state === 'propagated') && slot.via === 'quippy'),
   );
   const band = $derived((void exposure.value, quippyBand()));
   const suggestions = $derived(ref && fillable ? quippySuggestions(ref) : []);
@@ -145,6 +148,12 @@
   // a routine summon barely has to try (~0.4s: the player invited it). Both durations
   // share one @keyframes (percentages rescale to whichever animation-duration the
   // class below sets), so there's one glitch shape, just stretched or compressed.
+  // The panel takes the keyboard while it is up (the terminal behind it is inert).
+  let panelEl = $state<HTMLElement | null>(null);
+  $effect(() => {
+    panelEl?.focus();
+  });
+
   const longEntrance = $derived(ui.quippyReason !== 'summon'); // every uninvited entrance forces its way in
 
   function advanceIntro() {
@@ -181,6 +190,7 @@
     role="dialog"
     aria-label="Quippy assistant"
     tabindex="-1"
+    bind:this={panelEl}
   >
     <div
       class="quippy-card {band}"
@@ -194,7 +204,7 @@
         </span>
         <span class="q-name">Quippy</span>
         <button class="q-close" type="button" onclick={dismissQuippy} title="back to AMBER (Esc)">
-          ✕ back to AMBER
+          ✕ back to AMBER <kbd>Esc</kbd>
         </button>
       </div>
 
@@ -294,7 +304,9 @@
      corruption. It is the parasite WRAPPING AMBER and rewriting its IO stream: it
      blurs the terminal behind it and presents a frictionless surface. The nicer it
      looks next to the decaying terminal, the sharper the bargain reads. */
+  .q-close kbd { margin-left: 0.4ch; padding: 0 0.4ch; border: 1px solid currentColor; border-radius: 4px; font: inherit; font-size: 0.85em; opacity: 0.75; }
   .quippy-overlay {
+    outline: none;
     position: fixed;
     inset: 0;
     z-index: 40;

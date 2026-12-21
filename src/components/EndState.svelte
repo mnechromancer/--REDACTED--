@@ -44,8 +44,7 @@
       {#if e.outcome === 'loop-broken'}
         <div class="stamp broken">THE LOOP BREAKS</div>
         <p class="line">
-          The record is whole, and every word of it stands on a citation you drew by
-          hand from the corpus itself. {e.restored} of {e.total} restored and
+          The record is whole, and every word of it stands on a citation. {e.restored} of {e.total} restored and
           transmitted, not one assist taken.
         </p>
         <p class="sub">

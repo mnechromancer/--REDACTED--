@@ -33,6 +33,8 @@
     xrefLinksOf,
     endShift,
     prepare,
+    beginPrepare,
+    prepareRefusal,
     history,
     pushHistory,
     runEnded,
@@ -279,6 +281,23 @@
     forgeCitation();
   }
 
+  // `prepare` — the PREPARE button as a typed verb. It was the one step of the citation
+  // loop with no key (playtests 2 and 3); INITIATE is ENTER in the WORD box.
+  function runPrepare() {
+    const ref = forgeTarget();
+    if (!ref) {
+      log('prepare: no field held. `next` steps to an outstanding one.', 'reject');
+      return;
+    }
+    const no = prepareRefusal(ref);
+    if (no) {
+      log(`prepare: ${spanLabel(ref)} — ${no}`, 'reject');
+      return;
+    }
+    if (prepare.ref !== ref) beginPrepare(ref);
+    log(`PREPARED — ${spanLabel(ref)}. stake its grounding, type the word, ENTER.`, 'system');
+  }
+
   // Open a record by `open <arg>`. The keyboard traversal verb (the playtest fix —
   // AMBER must be followable without a mouse). `arg` resolves three ways:
   //   - a bare number N → the Nth cross-reference link in the ACTIVE file (what the pane
@@ -474,6 +493,10 @@
       case 'verify':
         for (const line of verifyLines()) log(line, 'system');
         break;
+      case 'prepare':
+      case 'p':
+        runPrepare();
+        break;
       case 'cite':
       case 'forge':
       case 'c':
@@ -509,7 +532,7 @@
         // rule (P3-8/P3-11): no AMBER string names the intruder — its verb still
         // dispatches below, undocumented (AMBER has no record of it); the violet
         // button is the entity's own chrome and carries its own discoverability.
-        log('COMMANDS — open <n|record> · next [doc] · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · docket [record] · status · log [field] · verify · mail [n] · note [text] · notes · end · prov · man [cmd] · help', 'system');
+        log('COMMANDS — open <n|record> · next [doc] · prepare · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · docket [record] · status · log [field] · verify · mail [n] · note [text] · notes · end · prov · man [cmd] · help', 'system');
         log('  man <cmd> holds the page for each command. bare man lists the pages on file.', 'system');
         log('  xref lists every reachable record carrying a word; xref <n> opens hit n and stakes its span. diff renders two records side by side.', 'system');
         log('  ls lists the holdings. docket is the worksheet of fields. status reports the day. log is the reconstruction ledger; log <field> prints its slip. verify is transmittal QC.', 'system');
@@ -528,6 +551,7 @@
     const t = e.target as HTMLElement;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
     if (typing) return;
+    if (ui.mode !== 'amber') return; // the overlay is up: it has the keyboard
     if (runEnded()) return; // an ending is on screen — the hotkeys are over too
     // `/` or `:` puts the keyboard back on the command line from anywhere.
     if ((e.key === '/' || e.key === ':') && !e.ctrlKey && !e.metaKey && !e.altKey && ui.mode === 'amber') {
@@ -667,7 +691,7 @@
        the output module read as disconnected from the CLI it belongs to). The legend
        attaches beneath as part of the same block. -->
   <div class="console">
-    <div class="log mod" style="--d: 1.2s" bind:this={logEl}>
+    <div class="log mod" class:beside={session.quippyMet} style="--d: 1.2s" bind:this={logEl}>
       {#each terminal.lines as l (l.id)}
         <div class="log-line {l.tone}">{l.text}</div>
       {/each}
@@ -714,6 +738,7 @@
     <div class="cmd-legend mod" style="--d: 1.8s" aria-label="AMBER commands">
       <span class="leg"><b>open</b> <i>n</i></span>
       <span class="leg"><b>next</b> <i>[doc]</i></span>
+      <span class="leg"><b>prepare</b></span>
       <span class="leg"><b>cite</b></span>
       <span class="leg"><b>xref</b> <i>w</i></span>
       <span class="leg"><b>diff</b> <i>a b</i></span>
@@ -1052,6 +1077,8 @@
     flex-direction: column;
     gap: 0.08rem;
   }
+  /* Once the mascot sits at the corner, lines wrap short of it instead of under it. */
+  .log.beside { padding-right: 9rem; }
   .log-line { overflow-wrap: anywhere; }
   .log-line.system { color: var(--amber-fg-dim); }
   .log-line.echo { color: var(--amber-fg); }

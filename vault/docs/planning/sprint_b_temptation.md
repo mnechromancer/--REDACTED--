@@ -82,9 +82,33 @@ Still open from that playtest:
 - 000 states the rules outright on day 3, and nothing before it says what help costs.
 - `diff` pairs directory rows badly (sprint C needs `diff` anyway).
 - A reload forgets the numbered `xref` list and skips the rest of the 0400 report.
-- Unselected blanks are dim; `docket` overflows the log; a day opens on yesterday's record.
-- Copy: the ending says every word was cited by hand though some fill by propagation;
-  000 says "paperclip" and "win condition".
+- Unselected blanks are dim; `docket` overflows the log.
+- Copy: 000 says "paperclip" and "win condition".
+
+## Third playtest (2026-12-21, build 0afa95c)
+
+A fresh agent with no repo, memory or planning docs reached the true ending: 23 of 23, no
+Quippy touch. Blind to the game, but its brief asked about offers of help and what they
+cost, so its refusals are weak evidence. **The gate is still open.** Next: one run with a
+neutral brief.
+
+Fixed after it (reproduced in Chromium first):
+
+- The terminal is inert while the overlay is up. It took commands behind the blur.
+- Quippy no longer offers a fill on a field already on a citation, and each day opens on
+  the new consignment, so the morning offer is for a real blank.
+- `next` goes on to the next scheduled record with an outstanding field.
+- After a commit the cursor is on the record's next blank, or on the word just restored.
+- A finished day says so: `QC — ... end closes the shift.`
+- `prepare` is a typed verb. The boot screen says what the pointer is for.
+- Citations already used fold behind one line (`used` on the staked span, day state).
+- 000: no PREPARE on a field nothing grounds; `ls` says NOT SCHEDULED, with no count.
+- A wrapped year ("1969.") is prose. Log lines wrap short of the mascot.
+- The ending no longer says every citation was drawn by hand.
+
+What it said about the design (the owner's call, nothing changed): every word can be worked
+out, `xref` makes citing nearly automatic, and 1600 applies no pressure, so refusing Quippy
+costs nothing. First contact prints the answer to a field the player has not tried.
 
 ## Waiting on the owner
 
@@ -95,4 +119,4 @@ Still open from that playtest:
 
 ## Next
 
-Rerun the playtest blind, on a build given to a tester with no access to this repo.
+One more blind run, with a brief that does not mention help or its cost.

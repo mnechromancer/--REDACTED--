@@ -12,6 +12,7 @@ const REQUIRED = [
   'notes',
   'open',
   'next',
+  'prepare',
   'cite',
   'xref',
   'diff',

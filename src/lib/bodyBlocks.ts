@@ -29,7 +29,9 @@ export type Block =
 type Raw = { kind: 'text'; text: string } | { kind: 'anchor'; id: string } | { kind: 'wikilink'; target: string };
 
 /** `- text` or `12. text` at a line start — a manifest/enumeration line of its own. */
-const LIST_LINE = /^(-|\d+\.)\s+(.*)$/;
+// Two digits at most: a year that wraps to a line start ("each year since / 1969. Each…")
+// is prose, not item 1969 (playtest 2026-12-21).
+const LIST_LINE = /^(-|\d{1,2}\.)\s+(.*)$/;
 
 function isHeaderLine(line: string): Block | null {
   if (line.startsWith('## ')) return { kind: 'h2', runs: inlineRuns(line.slice(3)) };

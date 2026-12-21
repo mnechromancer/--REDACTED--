@@ -98,7 +98,7 @@
     { tone: 'post', text: 'message file .................... 3 waiting' },
     { tone: 'sys', text: '' },
     { tone: 'brief', text: 'Operator. Standing notice, receiving stations: consignment material and all working annotation cancel at 1600 station local. Reconstructions committed to the citation ledger before cancellation are excepted. Your assignment is in the message file.' },
-    { tone: 'brief', text: 'This terminal is keyboard-operated. It takes typed commands, not a pointer. The essential ones:' },
+    { tone: 'brief', text: 'This terminal is keyboard-operated. The pointer only selects text to cite. The essential commands:' },
     { tone: 'cmdhot', text: 'mail            — the message file   ◂ START HERE' },
     { tone: 'cmd', text: 'open <record>   — open a holding by its designation' },
     { tone: 'cmd', text: 'next            — the next outstanding field  (next doc — the next record)' },
@@ -312,9 +312,11 @@
     </div>
   </main>
 {:else}
-  <!-- Behind an ending the terminal is inert and the overlay is gone: the run is
+  <!-- Under the open overlay the terminal is inert too: it kept taking commands behind
+       the blur, and the panel's field changed under it (playtest 2026-12-21).
+       Behind an ending the terminal is inert and the overlay is gone: the run is
        over, and nothing under the panel may keep answering the keyboard. -->
-  <main class="session" inert={ended}>
+  <main class="session" inert={ended || ui.mode === 'quippy'}>
     <AmberTerminal files={visibleFiles} order={visibleOrder} />
   </main>
 

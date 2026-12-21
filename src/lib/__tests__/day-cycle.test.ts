@@ -164,11 +164,12 @@ describe('endShift — the 16:00 turnover (transmittal model, decision v3-A)', (
     expect(openFile('SCP-41B-003')).toBe(true);
   });
 
-  it('drops the cursor from a file that is somehow no longer reachable', () => {
+  it('opens the new day on its new consignment, else keeps the open record', () => {
     openFile('SCP-41B-002');
-    expect(ui.activeFile).toBe('SCP-41B-002');
     endShift();
-    // F2 (day 1) survives the turnover — the batch is cumulative.
+    expect(ui.activeFile).toBe('SCP-41B-003'); // mounted today
+    openFile('SCP-41B-002');
+    endShift(); // day 3 mounts nothing
     expect(ui.activeFile).toBe('SCP-41B-002');
   });
 });

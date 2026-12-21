@@ -25,8 +25,16 @@ export const MAN: Record<string, string[]> = {
   next: [
     'USAGE: next | next doc',
     "next moves to this record's next outstanding field.",
+    'when the record has none, it opens the next scheduled record that does.',
     'next doc cycles to the next record. the ] and [ keys do the same.',
     'alias: n.',
+  ],
+  prepare: [
+    'USAGE: prepare',
+    'pins the held field for unredaction. it stays pinned while other records are open.',
+    'citations staked while a field is prepared count toward it.',
+    'type the word in the WORD box. ENTER there initiates.',
+    'alias: p.',
   ],
   cite: [
     'USAGE: cite',
@@ -130,6 +138,7 @@ export const MAN: Record<string, string[]> = {
 export const MAN_ALIASES: Record<string, string> = {
   o: 'open',
   n: 'next',
+  p: 'prepare',
   c: 'cite',
   forge: 'cite',
   m: 'mail',

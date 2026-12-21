@@ -11,7 +11,7 @@
 
 /** Canonical command names, as `help` prints them. */
 export const COMMANDS = [
-  'open', 'next', 'cite', 'xref', 'diff', 'ls', 'docket', 'status', 'log', 'verify',
+  'open', 'next', 'prepare', 'cite', 'xref', 'diff', 'ls', 'docket', 'status', 'log', 'verify',
   'mail', 'note', 'notes', 'end', 'prov', 'man', 'help',
 ] as const;
 

@@ -101,6 +101,15 @@ describe('bodyBlocks — list lines', () => {
   });
 });
 
+describe('bodyBlocks — a wrapped year is not a list item', () => {
+  it('keeps "1969." in its sentence and still lists "12."', () => {
+    const [p] = blocksOf('each year since\n1969. Each year it is carried.');
+    if (p.kind !== 'para') throw new Error('expected prose');
+    expect(textOf(p.inlines)).toBe('each year since 1969. Each year it is carried.');
+    expect(blocksOf('12. an item')[0].kind).toBe('item');
+  });
+});
+
 describe('bodyBlocks — margin notes and callouts', () => {
   it('a callout is record text in the main column, whole, with its slot inside', () => {
     const blocks = blocksOf('Quoted here:\n\n> [!quote]\n> \"assigned to ⟦a1⟧ and\n> counted; it stands.\"\n\n**FINDING:** none.');

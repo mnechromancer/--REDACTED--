@@ -167,7 +167,7 @@ describe('lsLines — shelf + consignments, day-gated', () => {
       'CONSIGNMENT — DAY 1 — 3 record(s)',
       '  SCP-41B-101 · Euclid · 0/2 fields restored',
       '  SCP-41B-102 · withheld · 0/1 fields restored',
-      '  SCP-41B-000 · Keter · 0/1 fields restored',
+      '  SCP-41B-000 · Keter · NOT SCHEDULED FOR TRANSMITTAL',
     ]);
     // the day-2 record has not arrived
     expect(lines.join('\n')).not.toContain('SCP-41B-201');

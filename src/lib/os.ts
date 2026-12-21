@@ -104,6 +104,11 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
       const recs = mounted.filter((f) => dayOf(f) === d);
       lines.push(`CONSIGNMENT — DAY ${d} — ${recs.length} record(s)`);
       for (const f of recs) {
+        // Outside the header's total, and its sealed fields are not AMBER's to count out.
+        if (f.entity_self) {
+          lines.push(`  ${f.item} · ${classLabel(f)} · NOT SCHEDULED FOR TRANSMITTAL`);
+          continue;
+        }
         const c = fieldCensus(f);
         lines.push(`  ${f.item} · ${classLabel(f)} · ${c.restored}/${c.total} fields restored`);
       }
