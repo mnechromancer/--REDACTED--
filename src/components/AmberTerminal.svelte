@@ -211,6 +211,11 @@
       });
       return;
     }
+    // `mail ferro hello` — an attempt to WRITE one (a correspondent invites it).
+    if (!/^\d+$/.test(a)) {
+      runReply();
+      return;
+    }
     const idx = parseInt(a, 10) - 1;
     if (!/^\d+$/.test(a) || idx < 0 || idx >= box.length) {
       log(`mail: no message [${a}] (there are ${box.length}).`, 'reject');
@@ -220,6 +225,16 @@
     markRead(m.id);
     mailView = m;
     log(`MAIL [${idx + 1}] on screen — ${m.subject}. any navigation returns to the record.`, 'system');
+  }
+
+  // `reply` — the night shift's "mail me if you want" had no verb behind it
+  // (playtest 2026-12). There cannot be one: anything the day operator writes is
+  // working annotation, and working annotation cancels at 1600, before the night
+  // shift mounts. A message that survived would be a second persistence channel
+  // (invariant 7). So the verb exists and AMBER states why it delivers nothing —
+  // which is also why the two shifts never meet.
+  function runReply() {
+    log('reply: outbound station mail is working annotation. it cancels at 1600, before the night shift mounts. not delivered.', 'reject');
   }
 
   function runNote(arg: string) {
@@ -393,6 +408,9 @@
       case 'mail':
       case 'm':
         runMail(arg);
+        break;
+      case 'reply':
+        runReply();
         break;
       case 'note':
         runNote(arg);

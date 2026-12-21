@@ -44,7 +44,8 @@ function isHeaderLine(line: string): Block | null {
  * (marginalia are commentary, not redacted record fields); the line is styled text.
  */
 function isMarginLine(line: string): Block | null {
-  if (line.startsWith('> ')) return { kind: 'margin', runs: inlineRuns(line.slice(2)) };
+  // An Obsidian callout marker (`> [!warning] Title`) is authoring chrome, not text.
+  if (line.startsWith('> ')) return { kind: 'margin', runs: inlineRuns(line.slice(2).replace(/^\[![a-z]+\]\s*/i, '')) };
   if (line === '>') return { kind: 'margin', runs: [] };
   return null;
 }

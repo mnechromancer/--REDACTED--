@@ -106,7 +106,7 @@ export function plainText(text: string): string {
       const stripped = para.replace(MARKER, (m) => ((m === '**' ? plan.bold : plan.italic) ? '' : m));
       return stripped
         .split('\n')
-        .map((line) => line.replace(/^\s*(?:#{1,6}|>)\s+/, ''))
+        .map((line) => line.replace(/^\s*(?:#{1,6}|>)\s+(?:\[![a-z]+\]\s*)?/i, ''))
         .join('\n');
     })
     .join('');

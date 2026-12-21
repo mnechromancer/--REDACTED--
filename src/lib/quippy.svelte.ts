@@ -5,7 +5,7 @@
 // as exposure rises), and the per-band greeting lines. It does NOT own the commit
 // primitive — the panel calls game's insert(ref, value, 'quippy') directly.
 
-import { exposure, breaches, anchorOf } from './game.svelte.ts';
+import { exposure, breaches, anchorOf, allRefs, overlay, corpus, splitRef, dayOf } from './game.svelte.ts';
 import { session } from './session.svelte.ts';
 import { redactedSpansOf } from './ui.svelte.ts';
 
@@ -169,4 +169,81 @@ export function quippyFillLine(band: QuippyBand): string {
     case 'post-breach':
       return 'Done. And the next. The record knows the way now.';
   }
+}
+
+// ── The uninvited returns (2026-12, after the blind playtest) ────────────────
+// On an honest run Quippy spoke once — first contact — and was never heard again:
+// nothing pulled against the citation work, and the bible's loudest tell (§3, "it
+// remembers what the erasure took") was only ever shown to a player who summoned
+// it. Two rationed, authored entrances fix that. Both are refusable in one
+// keystroke, both wait until after first contact, and neither puts a word on
+// screen unasked: the panel withholds its candidate on these entrances until the
+// player clicks to see it (QuippyPanel `withheld`). The temptation is the offer;
+// looking is the player's first concession, not something done to them.
+//
+//  - STRUGGLE: AMBER has refused the same field twice. Quippy arrives over that
+//    field at the moment the honest tool is most annoying. Once per field, once a
+//    day (ui.svelte.ts owns the count). Not post-breach: by then it does not ask.
+//  - MORNING: the first thing on a new day, it knows something the 16:00 erasure
+//    took. Day 2 it quotes a word the player committed by hand; day 3 it is the
+//    approved 204 line (quippyLures.ts), on the same eligibility as before.
+
+/** How many refusals of one field AMBER issues before Quippy steps in. */
+export const STRUGGLE_REJECTS = 2;
+
+/** Quippy over a field AMBER keeps refusing, by band. Calm; certain; it has the word. */
+export const QUIPPY_STRUGGLE: Record<Exclude<QuippyBand, 'post-breach'>, string> = {
+  low: "It's turned you away twice on that one. It does that — it would rather be right than finished. I have the word. One click, and you needn't argue with it again.",
+  mid: "Twice now, and over a single field. I wouldn't sit there being refused by a machine that old. Let me set it — we'll be on the next one before it has finished its error code.",
+  high: "It keeps saying no to a word you and I both have. Leave it be. I'll put it the way ours reads, and the old machine can keep its objections.",
+};
+
+/**
+ * The band greeting for a summon. The mid line's "the fuller one fits the file
+ * better — I'd take that one" is a pitch between TWO readings; on a field with no
+ * lure there is one button, and the line promised a choice that was not on screen
+ * (playtest 2026-12). Without a lure the sentence is dropped, not rewritten.
+ */
+export function quippyGreeting(band: QuippyBand, hasLure: boolean): string {
+  if (band === 'mid' && !hasLure) {
+    return "I tidied the order while you were reading. We'll get through this faster together, I think.";
+  }
+  return QUIPPY_GREETING[band];
+}
+
+/** A word the player committed by hand on an earlier day — what the wipe should have cost Quippy. */
+export function rememberedCommit(): { value: string; item: string } | null {
+  for (const ref of allRefs()) {
+    const o = overlay[ref];
+    if (!o || o.source !== 'inserted' || o.via === 'quippy' || o.contradicts_truth) continue;
+    const { item } = splitRef(ref);
+    const file = corpus[item];
+    if (!file || file.entity_self || dayOf(file) >= session.day) continue;
+    return { value: o.value, item };
+  }
+  return null;
+}
+
+/**
+ * Is Quippy due an uninvited word this morning? Only after first contact, only when
+ * the acquaintance predates today, never past mid band (by high the act has
+ * curdled past good-mornings). Day 2: always. Day 3: only when the approved 204
+ * line would be TRUE (day2TellEligible). Later days: no — it is rationed.
+ */
+export function quippyMorningDue(): boolean {
+  const band = quippyBand();
+  if (band !== 'low' && band !== 'mid') return false;
+  if (!session.quippyMet || session.quippyMetDay === null || session.quippyMetDay >= session.day) return false;
+  if (session.day === 2) return true;
+  return day2TellEligible(band);
+}
+
+/** The day-2 morning line: continuity nothing else at the station has. */
+export function quippyMorningLine(): string {
+  const kept = rememberedCommit();
+  if (!kept) {
+    return "Good morning. The old machine has lost yesterday — your notes, your place, the lot. I haven't lost a thing.";
+  }
+  const where = kept.item.replace(/^SCP-41B-/, '');
+  return `Good morning. “${kept.value}” — you put that in ${where} yesterday, by hand; I watched you find it. The old machine has no idea you were ever here. I do.`;
 }

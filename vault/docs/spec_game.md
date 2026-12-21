@@ -178,6 +178,9 @@ The ending reads the board: **the true ending (`loop-broken`) = the whole inboun
 reconstructed to truth with zero Quippy touches ever** (hard gate, permanent taint). The
 self-file is excluded from the restoration target — Quippy is the entity you starve, not
 the puzzle you solve. Every other outcome is a breach ending, authored, recovery-first.
+The true ending shows at the **transmittal**, not on the last commit: a complete honest
+board prints a QC line and the player closes the shift with `end` (2026-12). A breach is
+board state and shows the moment it is true.
 
 ## 5. The two tools
 
@@ -241,7 +244,14 @@ curdling by exposure band (voice spec: `scp_x_bible.md`). Summonable, dismissabl
 refusable; it interrupts uninvited at authored triggers. Arrival: **rides the inbound
 batch**; first contact (built — Phase 1, decision v3-C) fires on the player's first
 forged-and-committed citation, routing back to a blank the player left (falling back
-to the next redacted span; never the slot just solved).
+to the next redacted span; never the slot just solved; the self-file only when no
+other blank stands). Two further authored triggers (built — 2026-12, after the blind
+playtest found it silent for the rest of an honest run): **struggle** — AMBER has
+refused the same field twice, and Quippy arrives over that field (once per field, once
+per day, never post-breach, never for E30); **morning** — first thing on day 2 it
+quotes a word the player committed by hand, and on day 3 the approved 204 line when
+it is true. On both it withholds its candidate until the player asks to see it: an
+interruption must not put an answer on screen unasked.
 
 Each mechanic is the negation of an AMBER tool, and each must be genuinely useful:
 

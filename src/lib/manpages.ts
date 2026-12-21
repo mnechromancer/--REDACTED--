@@ -73,6 +73,7 @@ export const MAN: Record<string, string[]> = {
   mail: [
     'USAGE: mail [n]',
     'lists the message file. mail <n> reads message n full-pane.',
+    'inbound only. outbound station mail is working annotation and cancels at 1600, undelivered.',
     'any navigation returns to the record.',
     'alias: m.',
   ],

@@ -37,6 +37,14 @@ loudly** on any violation.
 - `day` — which 4 AM mount delivers an inbound file. Local files have none.
 - `xrefs` — array of item ids. **Every xref must also appear as a `[[wikilink]]` in the
   body** (rule `xref-linked`) — the wikilink is the player's traversal.
+- `sealed` *(optional)* — `{ "<## section title>": <day> }`. The section arrives
+  withheld (heading and paragraphs render as bars; its slots, links and text are off
+  screen, out of the concordance, and unworkable) until that day's mount. Keys must
+  match a `## ` heading exactly; the build fails otherwise. Never seal a section a
+  teaching slot's `citeIn` relies on before the slot's own day. Used by the self-file.
+- `class_anchor` *(optional)* — the anchor id whose word is this record's object
+  class. With `object_class: "withheld"`, the header and `ls` print that field's
+  value once it reads one. Must be a declared anchor.
 - `breach_effect` — `{kind: inject_xrefs | corrupt_search | lock_tier(+tier) |
   randomize_propagation(+fraction)}`.
 - `anchors` — the redacted slots (below). **Local files have zero anchors** — the shelf

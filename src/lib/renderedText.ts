@@ -12,7 +12,7 @@
 
 import { parseBody } from './parseBody.ts';
 import { plainText } from './inlineMarkdown.ts';
-import { corpus, makeRef, resolveSlot } from './game.svelte.ts';
+import { corpus, makeRef, resolveSlot, readableBody } from './game.svelte.ts';
 
 /** What a still-redacted slot contributes to rendered text (resolveSlot's bar). */
 export const REDACTION_BAR = '█████';
@@ -26,7 +26,7 @@ export function renderedText(item: string): string {
   const file = corpus[item];
   if (!file) return '';
   let out = '';
-  for (const seg of parseBody(file.body)) {
+  for (const seg of parseBody(readableBody(file))) {
     if (seg.kind === 'text') out += seg.text;
     else if (seg.kind === 'anchor') out += resolveSlot(makeRef(item, seg.id)).text;
     else out += seg.target;

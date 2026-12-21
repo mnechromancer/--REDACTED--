@@ -102,6 +102,21 @@ export interface ScpFile {
   breach_effect: BreachEffect;
   /** true only for the SCP-X self-file (endgame); exactly one file in the corpus */
   entity_self: boolean;
+  /**
+   * Sections that arrive withheld: `## ` section title → the day that section first
+   * reads in the clear (playtest 2026-12 — the self-file handed over the twist and
+   * the win condition on the first morning). Until its day, a sealed section renders
+   * as bars: its heading, prose, slots and links are not on screen, so they are not
+   * in the concordance and its fields cannot be worked. Absent ⇒ nothing sealed.
+   */
+  sealed?: Record<string, number>;
+  /**
+   * The anchor whose word IS this record's object class, for a record whose header
+   * is authored `"withheld"` because the class is the puzzle. Once that field holds
+   * a value, the header and `ls` print the value instead of "withheld" — it is on
+   * screen in the body already. Absent ⇒ `object_class` prints verbatim, always.
+   */
+  class_anchor?: string;
   /** prose with inline ⟦anchor_id⟧ tokens and [[wikilinks]] */
   body: string;
 }

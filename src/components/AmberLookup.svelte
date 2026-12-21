@@ -23,6 +23,7 @@
     isUngroundable,
     corroborates,
     commitWithCitations,
+    endState,
     spanContainsWord,
     splitRef,
     type CommitReason,
@@ -41,6 +42,8 @@
     selectedCitations,
     toggleSelected,
     noteHonestCommit,
+    noteRefusal,
+    clearRefusals,
     focusWord,
     openFile,
   } from '../lib/ui.svelte.ts';
@@ -152,6 +155,13 @@
       // can ground more than one field, so staked citations survive).
       cancelPrepare();
       word = '';
+      clearRefusals();
+      // The last field. The run does not end on this keystroke: QC reports the
+      // consignment complete and the shift closes the way every shift closes.
+      const done = endState();
+      if (done.outcome === 'loop-broken') {
+        log(`QC — ${done.restored} of ${done.total} scheduled fields restored, each on a citation. \`end\` transmits the consignment.`, 'ok');
+      }
       // Quippy's uninvited first contact rides the player's FIRST honest commit
       // (decision v3-C) — it watches the verb land, then makes its case.
       noteHonestCommit(targetRef);
@@ -163,8 +173,12 @@
       // filled field's line is on screen, and xref lists it). The plain E21 said no
       // citation carries the word, which the screen contradicts — name the real fault.
       log(OWN_RECORD_LINE, 'reject');
+      noteRefusal(targetRef, false);
     } else {
       log(REASON_LINE[r.reason ?? 'uncited'], 'reject');
+      // A second refusal of the same field is where the easy tool steps in
+      // (ui.noteRefusal — rationed; never for E30).
+      noteRefusal(targetRef, r.reason === 'ungroundable');
     }
   }
 

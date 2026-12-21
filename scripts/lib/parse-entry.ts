@@ -260,6 +260,36 @@ export function parseEntry(raw: string): ScpFile {
     }
   }
 
+  // Sealed sections (2026-12): `sealed: { "<## title>": <day> }`. Each key must be
+  // the exact text of a `## ` heading in this body — a seal on a section that does
+  // not exist would silently seal nothing — and each day a positive integer.
+  let sealed: Record<string, number> | undefined;
+  if (o.sealed !== undefined && o.sealed !== null) {
+    if (typeof o.sealed !== 'object' || Array.isArray(o.sealed)) {
+      throw new EntryParseError('field "sealed" must be a mapping of section title → day');
+    }
+    const headings = new Set(sectionTitles(body));
+    sealed = {};
+    for (const [title, d] of Object.entries(o.sealed as Record<string, unknown>)) {
+      if (typeof d !== 'number' || !Number.isInteger(d) || d < 1) {
+        throw new EntryParseError(`sealed["${title}"] must be a positive integer day`);
+      }
+      if (!headings.has(title)) {
+        throw new EntryParseError(`sealed["${title}"] names no "## " section in the body`);
+      }
+      sealed[title] = d;
+    }
+  }
+
+  // The class field (2026-12): the anchor whose word is the record's object class.
+  let classAnchor: string | undefined;
+  if (o.class_anchor !== undefined && o.class_anchor !== null) {
+    classAnchor = asString(o.class_anchor, 'class_anchor');
+    if (!seen.has(classAnchor)) {
+      throw new EntryParseError(`class_anchor "${classAnchor}" is not a declared anchor id`);
+    }
+  }
+
   const file: ScpFile = {
     item: asString(o.item, 'item'),
     object_class: asString(o.object_class, 'object_class'),
@@ -270,11 +300,21 @@ export function parseEntry(raw: string): ScpFile {
     xrefs: rawXrefs as string[],
     breach_effect: parseBreachEffect(o.breach_effect),
     entity_self: o.entity_self,
+    ...(sealed ? { sealed } : {}),
+    ...(classAnchor ? { class_anchor: classAnchor } : {}),
     body,
   };
 
   validateTokensResolve(file);
   return file;
+}
+
+/** The text of every `## ` heading in a body, in order (comments already stripped). */
+export function sectionTitles(body: string): string[] {
+  return body
+    .split('\n')
+    .filter((l) => l.startsWith('## '))
+    .map((l) => l.slice(3).trim());
 }
 
 /** Rule 1: every ⟦id⟧ token in the body has a matching anchor in frontmatter. */

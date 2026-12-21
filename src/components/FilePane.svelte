@@ -6,7 +6,7 @@
   // files). Slots render via SlotSpan; the in-flight citation commit lives in
   // AmberLookup, summoned by the terminal, not embedded per-slot.
   import type { ScpFile } from '../lib/corpus.ts';
-  import { isReachable, makeRef, overlay } from '../lib/game.svelte.ts';
+  import { isReachable, makeRef, overlay, readableBody, classLabel } from '../lib/game.svelte.ts';
   import { openFile, log, captureSelection, xrefLinksOf } from '../lib/ui.svelte.ts';
   import { parseBody } from '../lib/parseBody.ts';
   import { bodyBlocks, type Inline } from '../lib/bodyBlocks.ts';
@@ -65,7 +65,7 @@
     prevCount = count;
   });
 
-  const blocks = $derived(accessible ? bodyBlocks(parseBody(file.body)) : []);
+  const blocks = $derived(accessible ? bodyBlocks(parseBody(readableBody(file))) : []);
 
   // A record with no marginalia gives the gutter back to the prose (playtest 2026-12:
   // the body held to half the pane beside an empty reserved margin).
@@ -96,7 +96,7 @@
       <span class="site">{file.site}</span>
     {:else}
       <span class="doc-tag">RECORD</span><span class="item">{file.item}</span>
-      <span class="meta">CLASS {file.object_class}{#if file.entity_self} · SELF-FILE{/if}</span>
+      <span class="meta">CLASS {classLabel(file)}{#if file.entity_self} · SELF-FILE{/if}</span>
       <span class="site">{file.site}</span>
     {/if}
     {#if pulsing}<span class="ripple-tag" aria-hidden="true">◂ XREF UPDATED</span>{/if}

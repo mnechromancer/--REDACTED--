@@ -6,10 +6,25 @@
 // in-flight AMBER citation commit — none of it touches truth/overlay (that is
 // game.svelte.ts); it only decides what the terminal shows and where the cursor is.
 
-import { corpus, allRefs, splitRef, makeRef, resolveSlot, anchorOf, isReachable, dayOf } from './game.svelte.ts';
+import {
+  corpus,
+  allRefs,
+  splitRef,
+  makeRef,
+  resolveSlot,
+  anchorOf,
+  isReachable,
+  dayOf,
+  readableBody,
+  visibleAnchorIds,
+  sectionsUnsealedOn,
+  endState,
+} from './game.svelte.ts';
 import type { ForgedCitation } from './corpus.ts';
 import { parseBody } from './parseBody.ts';
 import { session, advanceDay } from './session.svelte.ts';
+import { breaches } from './game.svelte.ts';
+import { STRUGGLE_REJECTS, quippyMorningDue } from './quippy.svelte.ts';
 import { mailArrivingOn } from './mail.svelte.ts';
 
 export type InterfaceMode = 'amber' | 'quippy';
@@ -23,8 +38,11 @@ export const ui = $state<{
    * Why Quippy is currently up: 'first-contact' for its one uninvited entrance
    * (§3.3 — drives the one-time introduction line), 'summon' for every later
    * player-initiated open. Self-clearing: the next summon overwrites it.
+   * 'struggle' and 'morning' are its two rationed later entrances (2026-12 —
+   * quippy.svelte.ts "The uninvited returns"): over a field AMBER has refused
+   * twice, and first thing on a new day.
    */
-  quippyReason: 'first-contact' | 'summon';
+  quippyReason: 'first-contact' | 'summon' | 'struggle' | 'morning';
   /** the file currently open in the terminal pane (item id), or null before any open */
   activeFile: string | null;
   /** the anchor_ref of the redacted span the cursor is on, or null */
@@ -227,6 +245,9 @@ export function clearWorkspace(): void {
   prepare.ref = null;
   prepare.selected = [];
   lastLeftSpan = null; // the cursor's memory of an abandoned blank is work-product too
+  clearRefusals();
+  struggleSpentToday = false;
+  struggledOver.clear();
   ui.workSlot = null; // so is the held work slot
 }
 
@@ -313,6 +334,46 @@ function firstRedactedAnywhere(excludeRef: string): string | null {
   return null;
 }
 
+// ── The struggle entrance ───────────────────────────────────────────────────
+// Work-product, like the buffers: which field AMBER is currently refusing and how
+// often, which fields Quippy has already stepped in over, and whether it has used
+// today's one interruption. All of it goes with the 16:00 wipe (clearWorkspace).
+let refusedRef: string | null = null;
+let refusals = 0;
+let struggleSpentToday = false;
+const struggledOver = new Set<string>();
+
+/**
+ * AMBER has refused a commit on `ref`. On the second refusal of the same field
+ * Quippy arrives over it, uninvited — once per field, once per day, only after
+ * first contact, never on a breached board, and never for E30 (no grounding is
+ * reachable yet: there is no word it could honestly be said to be holding back).
+ * Returns true when it intruded. Called by the commit surface (AmberLookup).
+ */
+export function noteRefusal(ref: string, ungroundable: boolean): boolean {
+  if (ungroundable) return false;
+  if (ref !== refusedRef) {
+    refusedRef = ref;
+    refusals = 0;
+  }
+  refusals++;
+  if (refusals < STRUGGLE_REJECTS) return false;
+  if (!session.quippyMet || breaches.size > 0 || struggleSpentToday || struggledOver.has(ref)) return false;
+  struggleSpentToday = true;
+  struggledOver.add(ref);
+  ui.activeFile = splitRef(ref).item;
+  focusSpan(ref);
+  ui.quippyReason = 'struggle';
+  ui.mode = 'quippy';
+  return true;
+}
+
+/** A commit landed: the field is no longer being refused. */
+export function clearRefusals(): void {
+  refusedRef = null;
+  refusals = 0;
+}
+
 /** Dismiss Quippy back to AMBER — always available, one keystroke. */
 export function dismissQuippy(): void {
   ui.mode = 'amber';
@@ -359,7 +420,7 @@ export function xrefLinksOf(item: string): string[] {
   const file = corpus[item];
   if (!file) return [];
   const out: string[] = [];
-  for (const seg of parseBody(file.body)) {
+  for (const seg of parseBody(readableBody(file))) {
     if (seg.kind === 'wikilink' && !out.includes(seg.target)) out.push(seg.target);
   }
   return out;
@@ -382,7 +443,9 @@ export function stepFile(order: readonly string[], dir: 1 | -1): void {
 export function spansOf(item: string): string[] {
   const file = corpus[item];
   if (!file) return [];
-  return file.anchors.map((a) => makeRef(item, a.id));
+  // A field inside a sealed section is not on screen — the cursor cannot land on it.
+  const onScreen = file.sealed ? visibleAnchorIds(file) : null;
+  return file.anchors.filter((a) => !onScreen || onScreen.has(a.id)).map((a) => makeRef(item, a.id));
 }
 
 /** Refs of slots in `item` still reading 'redacted' (the remaining work). */
@@ -468,6 +531,16 @@ export function amberProgress(): AmberProgress {
 
 /** End the shift: run the 16:00 erasure, advance to the next 04:00, announce. */
 export function endShift(): void {
+  // A complete, untainted consignment goes out and the run closes here — the true
+  // ending is the last transmittal, not the last keystroke (session.transmitted).
+  // Nothing is erased and no day mounts: there is no further consignment to receive.
+  const final = endState();
+  if (final.outcome === 'loop-broken') {
+    log(`16:00 — TRANSMITTAL. ${final.restored} of ${final.total} fields on file, each on a citation. consignment closed.`, 'ok');
+    session.transmitted = true;
+    return;
+  }
+
   const kept = amberProgress();
   const noteLines = session.notes.length;
 
@@ -484,6 +557,12 @@ export function endShift(): void {
   log(`DAY ${day} — 04:00. CONSIGNMENT RECEIVED${newFiles ? ` (${newFiles} new holding(s))` : ''}.`, 'system');
   const newMail = mailArrivingOn(day).length;
   if (newMail) log(`MAIL — ${newMail} new message(s). type mail.`, 'system');
+  // A record whose copy carries more today than yesterday's did: AMBER reports the
+  // difference between two mounts, which is a fact about its own holdings.
+  for (const f of Object.values(corpus)) {
+    const opened = isReachable(f.item) ? sectionsUnsealedOn(f, day).length : 0;
+    if (opened) log(`${f.item} — today's copy differs from yesterday's mount. ${opened} section(s) now legible.`, 'system');
+  }
 
   // The cursor: keep the open record if it survived the turnover; land on its next blank.
   // (clearWorkspace above already dropped the held work slot — it is work-product.)
@@ -492,6 +571,13 @@ export function endShift(): void {
     ui.activeSpan = null;
   } else if (ui.activeFile) {
     focusSpan(firstRedactedSpan(ui.activeFile) ?? null);
+  }
+
+  // The morning entrance (quippy.svelte.ts): the one thing at the station the
+  // erasure did not reach says good morning, unasked.
+  if (quippyMorningDue()) {
+    ui.quippyReason = 'morning';
+    ui.mode = 'quippy';
   }
 }
 

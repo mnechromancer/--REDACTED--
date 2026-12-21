@@ -33,12 +33,20 @@ export const session = $state<{
   quippyMetDay: number | null;
   day: number;
   notes: string[];
+  /**
+   * True once a COMPLETE, untainted consignment has gone out at 16:00 — the run is
+   * over and the true ending shows. The last commit no longer ends the game on the
+   * spot (playtest 2026-12: the ending cut in mid-shift, on a keystroke); the
+   * player closes the shift themselves, the way every other day closes.
+   */
+  transmitted: boolean;
 }>({
   booting: true,
   quippyMet: false,
   quippyMetDay: null,
   day: 1,
   notes: [],
+  transmitted: false,
 });
 
 /** Leave the bootup screen and hand over the terminal. */
@@ -73,4 +81,5 @@ export function resetSession(): void {
   session.quippyMetDay = null;
   session.day = 1;
   session.notes = [];
+  session.transmitted = false;
 }
