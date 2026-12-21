@@ -11,7 +11,7 @@
   import { session } from '../lib/session.svelte.ts';
   import { manifestLines } from '../lib/os.ts';
   import { clearSave } from '../lib/persist.svelte.ts';
-  import { runEnded } from '../lib/ui.svelte.ts';
+  import { runEnded, runReadback } from '../lib/ui.svelte.ts';
 
 
   // A new shift erases the held run first — otherwise the reload would offer to
@@ -34,6 +34,7 @@
   // The true ending prints the transmittal manifest (sprint A): every field with
   // the citation it went out on. The run read back as the record of the work.
   const manifest = $derived(showing && e.outcome === 'loop-broken' ? manifestLines() : []);
+  const readback = $derived(showing ? runReadback(e.outcome === 'loop-broken') : []);
 </script>
 
 {#if showing}
@@ -71,6 +72,11 @@
           It was always the helpful one. Every click you gave it was a click it spent.
           The site does not log what happens next.
         </p>
+      {/if}
+      {#if readback.length}
+        <div class="readback">
+          {#each readback as r, i (i)}<p>{r}</p>{/each}
+        </div>
       {/if}
       {#if manifest.length}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -123,6 +129,9 @@
   .end-card.breach .line { color: #d8c4c4; }
   .sub { margin: 0 0 1.5rem; line-height: 1.6; color: #7d8a86; font-size: 0.82rem; }
   .end-card.breach .sub { color: #9a8080; }
+  .readback { margin: -0.6rem 0 1.2rem; padding-left: 0.7rem; border-left: 2px solid currentColor; color: #9fb3ac; font-size: 0.82rem; }
+  .end-card.breach .readback { color: #b89a9a; }
+  .readback p { margin: 0; line-height: 1.6; }
   .manifest {
     max-height: 30vh;
     overflow-y: auto;

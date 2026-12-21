@@ -61,6 +61,7 @@ export interface Snapshot {
     transmitted: boolean;
     kept?: { day: number; notes: string[]; noteAt: (string | null)[] } | null;
     keptOfferedDay?: number;
+    tally?: { refused: Record<string, number>; sentAway: number; firstSentAwayDay: number | null; touchesSeen: number };
   };
   /** exposure from assists that filled no field (game.offBoard) */
   offBoard?: number;
@@ -90,6 +91,7 @@ export function snapshot(): Snapshot {
       transmitted: session.transmitted,
       kept: session.kept ? plain(session.kept) : null,
       keptOfferedDay: session.keptOfferedDay,
+      tally: plain(session.tally),
     },
     offBoard: offBoard.exposure,
     overlay: plain(overlay),
@@ -185,6 +187,17 @@ export function restore(s: Snapshot): boolean {
         }
       : null;
   session.keptOfferedDay = typeof s.session.keptOfferedDay === 'number' ? s.session.keptOfferedDay : 0;
+  const ty = s.session.tally;
+  const refused: Record<string, number> = {};
+  if (ty && typeof ty.refused === 'object' && ty.refused) {
+    for (const [r, n] of Object.entries(ty.refused)) if (typeof n === 'number' && n > 0) refused[r] = n;
+  }
+  session.tally = {
+    refused,
+    sentAway: typeof ty?.sentAway === 'number' ? ty.sentAway : 0,
+    firstSentAwayDay: typeof ty?.firstSentAwayDay === 'number' ? ty.firstSentAwayDay : null,
+    touchesSeen: typeof ty?.touchesSeen === 'number' ? ty.touchesSeen : quippyTouched.size,
+  };
   recomputeExposure();
   evaluateBreaches();
 

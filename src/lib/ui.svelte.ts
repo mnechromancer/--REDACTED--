@@ -24,7 +24,7 @@ import {
 import type { ForgedCitation } from './corpus.ts';
 import { parseBody } from './parseBody.ts';
 import { session, advanceDay } from './session.svelte.ts';
-import { breaches, offBoardTouch } from './game.svelte.ts';
+import { breaches, offBoardTouch, quippyTouched } from './game.svelte.ts';
 import { STRUGGLE_REJECTS, quippyMorningDue } from './quippy.svelte.ts';
 import { mailArrivingOn } from './mail.svelte.ts';
 
@@ -393,6 +393,7 @@ const struggledOver = new Set<string>();
  * Returns true when it intruded. Called by the commit surface (AmberLookup).
  */
 export function noteRefusal(ref: string, ungroundable: boolean): boolean {
+  session.tally.refused[ref] = (session.tally.refused[ref] ?? 0) + 1;
   if (ungroundable) return false;
   if (ref !== refusedRef) {
     refusedRef = ref;
@@ -497,6 +498,12 @@ export function clearRefusals(): void {
 
 /** Dismiss Quippy back to AMBER — always available, one keystroke. */
 export function dismissQuippy(): void {
+  // Sent away with nothing taken since it was last sent away: the ending counts these.
+  if (quippyTouched.size === session.tally.touchesSeen) {
+    session.tally.sentAway++;
+    session.tally.firstSentAwayDay ??= session.day;
+  }
+  session.tally.touchesSeen = quippyTouched.size;
   ui.mode = 'amber';
   log('quippy dismissed.', 'system');
 }
@@ -751,4 +758,22 @@ export function spanLabel(ref: string): string {
     /* dangling */
   }
   return `${item}#${anchorId}${type ? ` (${type})` : ''}`;
+}
+
+// ── The run read back (sprint B) ─────────────────────────────────────────────
+// One or two lines under the ending: same three endings, this player's numbers.
+export function runReadback(clean: boolean): string[] {
+  const out: string[] = [];
+  const worst = Object.entries(session.tally.refused).sort((a, b) => b[1] - a[1])[0];
+  if (worst && worst[1] >= 2) out.push(`Hardest field: ${spanLabel(worst[0])}. Refused ${worst[1]} times.`);
+  const n = session.tally.sentAway;
+  if (n > 0) {
+    const first = session.tally.firstSentAwayDay;
+    out.push(
+      `You sent Quippy away ${n} time${n === 1 ? '' : 's'}${clean ? '' : ' first'}.${first && clean ? ` The first was day ${first}.` : ''}`,
+    );
+  } else if (!clean) {
+    out.push('You never sent Quippy away.');
+  }
+  return out;
 }

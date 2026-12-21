@@ -22,6 +22,7 @@
     resolveSlot,
     insert,
     isReachable,
+    quippyTouched,
     isUngroundable,
     corroborates,
     commitWithCitations,
@@ -53,6 +54,7 @@
     summonQuippy,
   } from '../lib/ui.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
+  import { session } from '../lib/session.svelte.ts';
   import { quippyGhost } from '../lib/quippy.svelte.ts';
 
   // The typed word for the field currently being prepared.
@@ -127,6 +129,7 @@
     const target = prepare.ref;
     const propagated = insert(target, ghost, 'quippy', (item) => isReachable(item));
     if (propagated.length) logPropagation(target, propagated);
+    session.tally.touchesSeen = quippyTouched.size; // taken, not sent away
     cancelPrepare();
     word = '';
     clearRefusals();

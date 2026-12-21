@@ -16,6 +16,10 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   the empty box; at high it can only finish its own word. Tab or the `◇ Tab` chip takes
   it as a Quippy fill. Gone on a breached board.
 
+- **The run read back.** Under each ending, up to two lines from `session.tally`
+  (`runReadback`): the field refused most (two or more refusals), and how many times
+  Quippy was sent away with nothing taken. Same three endings.
+
 ## Decisions
 
 - **B-1 — taking the notes is a touch.** It fills no field, so it is recorded off the
@@ -42,5 +46,5 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
 
 ## Not started
 
-Summarize (needs authored digests per record, in the owner's register), run-aware
-ending text, the second blind playtest (the sprint's gate).
+Summarize (needs authored digests per record, in the owner's register), the second
+blind playtest (the sprint's gate).

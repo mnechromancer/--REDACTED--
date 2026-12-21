@@ -53,6 +53,11 @@ export const session = $state<{
   /** The day Quippy last made the notes offer (once a day), or 0. */
   keptOfferedDay: number;
   /**
+   * The run read back at the ending (sprint B): refusals per field, and how often
+   * Quippy was sent away with nothing taken. Run state; no screen shows it mid-run.
+   */
+  tally: { refused: Record<string, number>; sentAway: number; firstSentAwayDay: number | null; touchesSeen: number };
+  /**
    * True once a COMPLETE, untainted consignment has gone out at 16:00 — the run is
    * over and the true ending shows. The last commit no longer ends the game on the
    * spot (playtest 2026-12: the ending cut in mid-shift, on a keystroke); the
@@ -68,6 +73,7 @@ export const session = $state<{
   noteAt: [],
   kept: null,
   keptOfferedDay: 0,
+  tally: { refused: {}, sentAway: 0, firstSentAwayDay: null, touchesSeen: 0 },
   transmitted: false,
 });
 
@@ -117,5 +123,6 @@ export function resetSession(): void {
   session.noteAt = [];
   session.kept = null;
   session.keptOfferedDay = 0;
+  session.tally = { refused: {}, sentAway: 0, firstSentAwayDay: null, touchesSeen: 0 };
   session.transmitted = false;
 }

@@ -189,3 +189,44 @@ describe('ghost-text', () => {
     expect(quippyGhost(ref(), anchorOf(ref()).truth[0])).toBeNull();
   });
 });
+
+import { noteRefusal, dismissQuippy, runReadback } from '../ui.svelte.ts';
+
+describe('the run read back at the ending', () => {
+  it('names the hardest field and counts the times Quippy was sent away', () => {
+    const [a, b] = allRefs();
+    noteRefusal(a, false);
+    noteRefusal(b, false); noteRefusal(b, false); noteRefusal(b, false);
+    ui.mode = 'quippy'; dismissQuippy();
+    session.day = 2;
+    ui.mode = 'quippy'; dismissQuippy();
+    const lines = runReadback(true);
+    expect(lines[0]).toContain(b);
+    expect(lines[0]).toContain('Refused 3 times');
+    expect(lines[1]).toBe('You sent Quippy away 2 times. The first was day 1.');
+  });
+
+  it('a visit that took something is not a refusal of it', () => {
+    ui.mode = 'quippy';
+    insert(allRefs()[0], anchorOf(allRefs()[0]).truth, 'quippy');
+    dismissQuippy();
+    expect(session.tally.sentAway).toBe(0);
+    expect(runReadback(false)).toEqual(['You never sent Quippy away.']);
+    ui.mode = 'quippy'; dismissQuippy();
+    expect(runReadback(false)).toEqual(['You sent Quippy away 1 time first.']);
+  });
+
+  it('survives a reload', () => {
+    noteRefusal(allRefs()[0], false); noteRefusal(allRefs()[0], false);
+    ui.mode = 'quippy'; dismissQuippy();
+    const s = JSON.parse(JSON.stringify(snapshot()));
+    fresh();
+    restore(s);
+    expect(session.tally.sentAway).toBe(1);
+    expect(runReadback(true).length).toBe(2);
+  });
+
+  it('a quiet run prints nothing', () => {
+    expect(runReadback(true)).toEqual([]);
+  });
+});
