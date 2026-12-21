@@ -269,7 +269,7 @@ describe("Quippy's morning entrance", () => {
     session.quippyMetDay = 1;
     session.day = 2;
     expect(rememberedCommit()).toBeNull();
-    expect(quippyMorningLine()).toContain("I haven't lost a thing");
+    expect(quippyMorningLine()).toBe("Morning! AMBER forgot yesterday. I didn't!");
   });
 
   it('stays out of it past mid band', () => {
