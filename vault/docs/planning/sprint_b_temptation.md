@@ -48,7 +48,7 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   2026-12-21, "Only accepting it counts"). Known cost of the ruling: at low exposure a
   player can try first letters, read the grey word, and still cite it by hand on a clean
   run. The word alone commits nothing (the span must still be found), and past low the
-  grey word is the lure where one is authored. Watch for it in the second playtest.
+  grey word is the lure where one is authored. The second playtest saw it; B-7 closes it.
 
 - **B-7 — at low the ghost guesses from any letters** (owner's card, 2026-12-21, "Guess
   from any letters"). It draws on a fixed list of office words plus the mounted
