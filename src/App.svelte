@@ -18,6 +18,7 @@
   import { resetMail } from './lib/mail.svelte.ts';
   import AmberTerminal from './components/AmberTerminal.svelte';
   import QuippyPanel from './components/QuippyPanel.svelte';
+  import QuippyPeeker from './components/QuippyPeeker.svelte';
   import EndState from './components/EndState.svelte';
   import corpusData from '../static/corpus.json';
 
@@ -321,6 +322,8 @@
        first-contact introduction (vs the recurring greeting) is chosen inside the
        panel from ui.quippyReason, set on its uninvited entrance (§3.3). -->
   {#if !ended}<QuippyPanel files={visibleFiles} />{/if}
+  <!-- Quippy between entrances: at the corner of the glass, reacting. -->
+  <QuippyPeeker />
 
   <!-- The ending, read from provenance: loop-broken (true) or breach. -->
   <EndState />

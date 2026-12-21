@@ -450,6 +450,16 @@
   .q-cand:hover { background: #221836; border-color: #4a3a66; transform: translateX(2px); }
   .q-cand .ctext { flex: 1 1 auto; overflow-wrap: anywhere; }
   .q-cand .oneclick { flex: 0 0 auto; color: #9d6bd6; font-size: 0.78rem; }
+  /* The offer pulls the eye: a soft pulse on the button and an arrow that nudges
+     toward the click (2026-12-21 — the copy is short, so the picture does the asking). */
+  .q-cand { animation: q-want 1.6s ease-in-out infinite; }
+  .q-cand .oneclick { animation: q-arrow 0.8s ease-in-out infinite; font-weight: 700; }
+  @keyframes q-want {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(184, 140, 230, 0); }
+    50% { box-shadow: 0 0 0 4px rgba(184, 140, 230, 0.35), 0 0 22px rgba(184, 140, 230, 0.45); }
+  }
+  @keyframes q-arrow { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+  @media (prefers-reduced-motion: reduce) { .q-cand, .q-cand .oneclick { animation: none; } }
   .q-cand .tag {
     flex: 0 0 auto;
     font-size: 0.66rem;

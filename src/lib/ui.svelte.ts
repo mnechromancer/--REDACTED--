@@ -399,8 +399,11 @@ export function noteRefusal(ref: string, ungroundable: boolean): boolean {
     refusals = 0;
   }
   refusals++;
-  if (refusals < STRUGGLE_REJECTS) return false;
-  if (!session.quippyMet || breaches.size > 0 || struggleSpentToday || struggledOver.has(ref)) return false;
+  if (refusals < STRUGGLE_REJECTS || struggleSpentToday || struggledOver.has(ref)) {
+    nudgeQuippy('refusal', ref); // not its turn to interrupt — it reacts from the corner
+    return false;
+  }
+  if (!session.quippyMet || breaches.size > 0) return false;
   struggleSpentToday = true;
   struggledOver.add(ref);
   ui.activeFile = splitRef(ref).item;
@@ -408,6 +411,35 @@ export function noteRefusal(ref: string, ungroundable: boolean): boolean {
   ui.quippyReason = 'struggle';
   ui.mode = 'quippy';
   return true;
+}
+
+// ── The nudge (2026-12-21, owner: "heavy visualizations hinting to use Quippy") ──
+// Between its rationed entrances Quippy is not gone: it sits at the corner of the
+// terminal and REACTS. A nudge is ambient — it never takes the screen, never takes
+// the keyboard, and never shows a word; it is the mascot hopping, a two-word bubble,
+// a glow on the blank it wants. The pull is visual because the copy is short.
+// Only after first contact, never on a breached board. AMBER knows nothing of it.
+
+export type NudgeKind = 'refusal' | 'idle' | 'opened' | 'morning';
+/** `token` bumps on every nudge so the same kind twice still re-animates. */
+export const nudge = $state<{ kind: NudgeKind | null; token: number; ref: string | null }>({
+  kind: null,
+  token: 0,
+  ref: null,
+});
+
+/** Fire an ambient nudge over `ref` (the blank it is eyeing), if Quippy may speak. */
+export function nudgeQuippy(kind: NudgeKind, ref: string | null = forgeTarget()): boolean {
+  if (!session.quippyMet || breaches.size > 0 || ui.mode === 'quippy') return false;
+  nudge.kind = kind;
+  nudge.ref = ref;
+  nudge.token++;
+  return true;
+}
+
+export function clearNudge(): void {
+  nudge.kind = null;
+  nudge.ref = null;
 }
 
 /** The struggle counters, for the save (persist.svelte.ts) — a reload is not a new day. */
@@ -427,6 +459,7 @@ export function restoreStruggle(s: { ref: string | null; n: number; spent: boole
 export function clearRefusals(): void {
   refusedRef = null;
   refusals = 0;
+  clearNudge();
 }
 
 /** Dismiss Quippy back to AMBER — always available, one keystroke. */

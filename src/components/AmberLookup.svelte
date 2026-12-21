@@ -47,6 +47,8 @@
     consignmentComplete,
     focusWord,
     openFile,
+    nudge,
+    summonQuippy,
   } from '../lib/ui.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
 
@@ -332,11 +334,46 @@
         ▶ INITIATE UNREDACTION · {selected.length} citation{selected.length === 1 ? '' : 's'} selected
       </button>
       <button type="button" class="cancel" onclick={cancelPrepare}>✕ cancel</button>
+      <!-- Quippy's sticker, stuck onto AMBER's own panel right after a refusal: the
+           offer lands where the player is already looking. Its chrome, not AMBER's;
+           no word on it; a click is a summon. -->
+      {#if nudge.kind === 'refusal' && nudge.ref === prepare.ref}
+        {#key nudge.token}
+          <button type="button" class="q-sticker" onclick={summonQuippy}>
+            <span class="q-sticker-mark" aria-hidden="true">◇</span> Skip this one? <span class="q-sticker-go" aria-hidden="true">▸</span>
+          </button>
+        {/key}
+      {/if}
     </div>
   {/if}
 </div>
 
 <style>
+  .q-sticker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5ch;
+    width: fit-content;
+    align-self: flex-start;
+    margin: 0.5rem 0 0 0.6rem;
+    padding: 0.35rem 0.8rem;
+    border: 0;
+    border-radius: 999px;
+    background: #f4ecff;
+    color: #2a1840;
+    font: 600 0.95rem system-ui, 'Segoe UI', sans-serif;
+    cursor: pointer;
+    transform: rotate(-2deg);
+    box-shadow: 0 0 0 2px #b88ce6, 0 4px 20px rgba(157, 107, 214, 0.55);
+    animation: q-stick 0.35s cubic-bezier(0.3, 1.7, 0.5, 1) both, q-glow 1.4s ease-in-out 0.4s infinite;
+  }
+  .q-sticker-mark { color: #7a4fc0; }
+  .q-sticker-go { animation: q-go 0.8s ease-in-out infinite; }
+  @keyframes q-stick { 0% { transform: scale(0.2) rotate(12deg); opacity: 0; } 100% { transform: scale(1) rotate(-2deg); opacity: 1; } }
+  @keyframes q-glow { 50% { box-shadow: 0 0 0 5px rgba(184, 140, 230, 0.55), 0 4px 30px rgba(184, 140, 230, 0.8); } }
+  @keyframes q-go { 50% { transform: translateX(4px); } }
+  @media (prefers-reduced-motion: reduce) { .q-sticker, .q-sticker-go { animation: none; } }
+
   .lookup {
     background: var(--amber-bg-raised, #100b06);
     border: 1px solid var(--amber-edge, #3a2c12);
