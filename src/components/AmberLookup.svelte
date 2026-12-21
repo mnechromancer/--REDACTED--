@@ -56,6 +56,8 @@
     clearRefusals,
     consignmentComplete,
     focusWord,
+    isCiteTail,
+    bringIntoView,
     openFile,
     nudge,
     summonQuippy,
@@ -130,12 +132,14 @@
   // next `xref <n>` into the WORD box. Focus moves only once the staked case reaches
   // the field's threshold — the same count the GROUNDING meter already shows.
   // Only the token is tracked: PREPARE itself leaves the keyboard on the command line.
+  let wordBefore = ''; // what the box held when a forge moved the keyboard to it
   let listEl = $state<HTMLUListElement | null>(null);
   $effect(() => {
     if (focusWord.token === 0) return;
     untrack(() => {
       listEl?.querySelector(`[data-i="${focusWord.index}"]`)?.scrollIntoView({ block: 'nearest' });
       if (!prepare.ref || (isInference && groundedNow < threshold)) return;
+      wordBefore = word;
       wordEl?.focus();
     });
   });
@@ -189,6 +193,10 @@
     'a record cannot ground its own field. cite the word where it stands in another record. commit aborted.';
 
   function initiate() {
+    if (isCiteTail(word, wordBefore)) {
+      word = wordBefore;
+      return;
+    }
     if (!prepare.ref || !word.trim()) return;
     const targetRef = prepare.ref;
     const r = commitWithCitations(targetRef, word.trim(), selected);
@@ -215,6 +223,7 @@
       // Then the record's next blank, or the word just restored when it was the last one
       // (it used to fall back to the record's first field — playtest 2026-12-21).
       if (redactedSpansOf(solvedIn).length === 0) focusSpan(targetRef);
+      bringIntoView(targetRef);
       markUsed(targetRef);
       // The unredaction is done — clear the PREPARE pin (not the workspace: a span
       // can ground more than one field, so staked citations survive).

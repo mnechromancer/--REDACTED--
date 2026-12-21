@@ -147,10 +147,13 @@
   @keyframes reply-in { from { opacity: 0; } to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .reply { animation: none; } }
   .manifest {
-    max-height: 30vh;
-    overflow-y: auto;
+    /* Whole lines, and a bar that is always drawn: it was cut mid-line with nothing to
+       say there was more (playtest 2026-12-21). */
+    max-height: calc(1.35em * 14 + 0.35rem); /* the heading and 13 lines */
+    overflow-y: scroll;
+    scrollbar-color: #4c9a68 #0c1c1a;
     margin: 0.8rem 0 1rem;
-    padding: 0.5rem 0.7rem;
+    padding: 0.5rem 0.7rem 0;
     border: 1px solid currentColor;
     text-align: left;
     font-size: 0.82em;
@@ -159,6 +162,7 @@
   }
   .manifest-head { margin: 0 0 0.35rem; letter-spacing: 0.08em; }
   .manifest-line { margin: 0; white-space: pre-wrap; }
+  .manifest-line:last-child { margin-bottom: 0.5rem; }
   .restart {
     padding: 0.5rem 1.1rem;
     background: linear-gradient(#10302b, #0a201d);

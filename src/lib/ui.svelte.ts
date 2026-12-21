@@ -280,6 +280,81 @@ export function revealSpan(item: string, text: string): void {
   reveal.token++;
 }
 
+/** A field the pane must bring into view: `next`, a step, a word just restored. */
+export const showField = $state<{ token: number; ref: string }>({ token: 0, ref: '' });
+
+export function bringIntoView(ref: string | null): void {
+  if (!ref) return;
+  showField.ref = ref;
+  showField.token++;
+}
+
+/**
+ * What to do with a key pressed OFF the command line. The login teaches typed commands,
+ * and a drag across the pane takes the keyboard off the line: `cite` typed there used to
+ * fire the `c` hotkey and hand "ite" to the WORD box, which AMBER refused (playtest
+ * 2026-12-21). `tail` is what is left of the word a hotkey began.
+ *   'hotkey'  run it, and expect the rest of the word
+ *   'swallow' the rest of a command already run
+ *   'line'    not a hotkey: it belongs on the command line, with `lead` before it
+ */
+const HOTKEY_TAIL: Record<string, string> = { c: 'ite', n: 'ext' };
+export const typedTail = $state<{ lead: string; rest: string | null }>({ lead: '', rest: null });
+
+export function routeKey(key: string): { to: 'hotkey' | 'swallow' | 'line' | 'none'; lead?: string } {
+  const { lead, rest } = typedTail;
+  if (rest !== null && key === 'Enter') {
+    typedTail.rest = null;
+    // The whole word was typed and has run. After a bare `c`, ENTER is its own key.
+    return rest === '' ? { to: 'swallow' } : { to: 'none' };
+  }
+  if (rest && key === rest[0]) {
+    typedTail.lead = lead + key;
+    typedTail.rest = rest.slice(1);
+    return { to: 'swallow' };
+  }
+  typedTail.rest = null;
+  if (key in HOTKEY_TAIL) {
+    typedTail.lead = key;
+    typedTail.rest = HOTKEY_TAIL[key];
+    return { to: 'hotkey' };
+  }
+  if (['j', 'k', '[', ']'].includes(key)) return { to: 'hotkey' };
+  if (key.length === 1 && key !== ' ') return { to: 'line', lead: rest === null ? '' : lead };
+  return { to: 'none' };
+}
+
+/**
+ * ENTER in the WORD box on the tail of a typed `cite` (its `c` staked the span and moved
+ * the keyboard here): the command has already run, so this is not a commit. `before` is
+ * what the box held when the keyboard arrived.
+ */
+export function isCiteTail(word: string, before: string): boolean {
+  const tail = typedTail.lead === 'c' && typedTail.rest === 'ite' && word.toLowerCase() === before.toLowerCase() + 'ite';
+  typedTail.rest = null;
+  return tail;
+}
+
+/**
+ * Letters typed while the overlay is up. An uninvited entrance can land under a player
+ * who is already typing; what they typed used to vanish (playtest 2026-12-21). It is kept
+ * and put on the command line, unrun, when the overlay goes.
+ */
+let typedUnder = '';
+let typedUnderDone = false;
+export function typeUnderOverlay(key: string): void {
+  if (key === 'Enter') typedUnderDone = typedUnder !== '';
+  else if (typedUnderDone) return;
+  else if (key === 'Backspace') typedUnder = typedUnder.slice(0, -1);
+  else if (key.length === 1 && (key !== ' ' || typedUnder)) typedUnder += key;
+}
+export function takeTypedUnder(): string {
+  const t = typedUnder;
+  typedUnder = '';
+  typedUnderDone = false;
+  return t;
+}
+
 /**
  * Forge the current pane selection into the workspace. No-op (returns null) if
  * there is no selection — forging no longer needs a target. De-dupes an identical
@@ -641,6 +716,7 @@ export function stepSpan(dir: 1 | -1): string | null {
   const cur = ui.activeSpan;
   const i = cur ? spans.indexOf(cur) : -1;
   focusSpan(spans[(i + dir + spans.length) % spans.length]);
+  bringIntoView(ui.activeSpan);
   return ui.activeSpan;
 }
 
@@ -681,6 +757,7 @@ export function nextRedacted(): string | null {
       return null;
     }
     openFile(onward);
+    bringIntoView(ui.activeSpan);
     return ui.activeSpan;
   }
   // pick the first redacted span after the cursor, wrapping
@@ -690,6 +767,7 @@ export function nextRedacted(): string | null {
     const cand = spans[(start + n) % spans.length];
     if (resolveSlot(cand).state === 'redacted') {
       focusSpan(cand);
+      bringIntoView(cand);
       return cand;
     }
   }

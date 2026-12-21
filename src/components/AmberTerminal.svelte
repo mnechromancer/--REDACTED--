@@ -6,6 +6,7 @@
   // pane; summon Quippy), and the terminal log. Monochrome, clinical — the
   // honest tool. Quippy is a distinct overlay summoned over this (Step 5); the
   // switch is always one keystroke (the refusable thesis).
+  import { untrack } from 'svelte';
   import type { ScpFile } from '../lib/corpus.ts';
   import { corpus, boardState, endState, exposure, breaches, collectionOf, isReachable, BREACH_THRESHOLD } from '../lib/game.svelte.ts';
   import { concordance, type ConcordanceHit } from '../lib/concordance.ts';
@@ -39,9 +40,12 @@
     pushHistory,
     runEnded,
     notesWanted,
+    routeKey,
+    typeUnderOverlay,
+    takeTypedUnder,
   } from '../lib/ui.svelte.ts';
   import { session, addNote } from '../lib/session.svelte.ts';
-  import { deliveredMail, isRead, markRead, unreadCount, type MailMessage } from '../lib/mail.svelte.ts';
+  import { deliveredMail, isRead, markRead, unreadCount, mailText, type MailMessage } from '../lib/mail.svelte.ts';
   import FilePane from './FilePane.svelte';
   import AmberLookup from './AmberLookup.svelte';
 
@@ -116,6 +120,7 @@
   $effect(() => {
     const preparing = !!prepare.ref;
     const mode = ui.mode;
+    if (lastMode !== 'amber' && mode === 'amber') untrack(() => (command += takeTypedUnder()));
     if ((hadPrepare !== preparing && mode === 'amber') || (lastMode !== 'amber' && mode === 'amber')) cmdEl?.focus();
     hadPrepare = preparing;
     lastMode = mode;
@@ -551,10 +556,16 @@
     const t = e.target as HTMLElement;
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
     if (typing) return;
-    if (ui.mode !== 'amber') return; // the overlay is up: it has the keyboard
     if (runEnded()) return; // an ending is on screen — the hotkeys are over too
+    const chord = e.ctrlKey || e.metaKey || e.altKey; // Ctrl+C is a copy, not a cite
+    if (ui.mode !== 'amber') {
+      // the overlay is up: it has the keyboard. A focused button keeps its ENTER and space.
+      if (!chord && !(t?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) typeUnderOverlay(e.key);
+      return;
+    }
+    if (chord) return;
     // `/` or `:` puts the keyboard back on the command line from anywhere.
-    if ((e.key === '/' || e.key === ':') && !e.ctrlKey && !e.metaKey && !e.altKey && ui.mode === 'amber') {
+    if (e.key === '/' || e.key === ':') {
       e.preventDefault();
       cmdEl?.focus();
       return;
@@ -565,6 +576,18 @@
       e.preventDefault();
       mailView = null;
       diffView = null;
+      return;
+    }
+    if (e.key === 'Shift') return; // half of a key, not a key
+    const route = routeKey(e.key);
+    if (route.to === 'swallow') {
+      e.preventDefault();
+      return;
+    }
+    if (route.to === 'line') {
+      e.preventDefault();
+      command += (route.lead ?? '') + e.key;
+      cmdEl?.focus();
       return;
     }
     switch (e.key) {
@@ -591,6 +614,12 @@
         break;
     }
   }
+
+  // A message or a diff opens at its top, whatever the record behind it was scrolled to.
+  let regionEl = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if ((mailView || diffView) && regionEl) regionEl.scrollTop = 0;
+  });
 
   // Keep the log scrolled to the newest line.
   let logEl = $state<HTMLDivElement | null>(null);
@@ -623,7 +652,7 @@
     <div class="main">
       <!-- The document pane: at most half the page (playtest fix — it was crowding
            out the Concordance). Everything the player READS lives here. -->
-      <div class="file-region mod" style="--d: 0.3s">
+      <div class="file-region mod" style="--d: 0.3s" bind:this={regionEl}>
         {#if mailView}
           <!-- A message reads full-pane, in document register — the log is for status
                lines, not prose (Phase 2 playtest fix). -->
@@ -634,7 +663,7 @@
               <span class="mail-day">DAY {mailView.day}</span>
             </div>
             <p class="mail-subj">{mailView.subject}</p>
-            <div class="mail-body">{mailView.body}</div>
+            <div class="mail-body">{mailText(mailView.body)}</div>
             <p class="mail-foot">ESC or any navigation returns to the record.</p>
           </section>
         {:else if diffView}

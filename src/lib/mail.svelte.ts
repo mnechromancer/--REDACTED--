@@ -187,6 +187,15 @@ export const ANNEX_REPLY: MailMessage = {
   body: 'Dated 9 November 1968.\nReceived. Third copy agrees.',
 };
 
+/**
+ * A message as the pane sets it: the source is hard-wrapped, so its lines are joined into
+ * paragraphs and the pane does the wrapping (it was doing both — playtest 2026-12-21).
+ * Blank lines and the sign-off ("— R.") keep their own line.
+ */
+export function mailText(body: string): string {
+  return body.replace(/(\S)\n(?!\n|— \S{1,3}(?:\n|$))/g, '$1 ');
+}
+
 // ── Read-state + delivery ───────────────────────────────────────────────────
 
 const readIds = new SvelteSet<string>();

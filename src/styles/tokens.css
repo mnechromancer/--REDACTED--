@@ -21,6 +21,7 @@
      black to sit in the amber field, not a cold grey GUI chip). */
   --slot-redacted-bg: #17120a;
   --slot-redacted-fg: #17120a;
+  --slot-redacted-edge: #7a5f26;
 
   /* 2. Player-inserted — a guess the player wrote here. Amber. */
   --slot-inserted-fg: #e8a33d;

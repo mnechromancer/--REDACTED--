@@ -7,7 +7,7 @@
   // AmberLookup, summoned by the terminal, not embedded per-slot.
   import type { ScpFile } from '../lib/corpus.ts';
   import { isReachable, makeRef, overlay, readableBody, classLabel } from '../lib/game.svelte.ts';
-  import { openFile, log, captureSelection, xrefLinksOf, reveal } from '../lib/ui.svelte.ts';
+  import { openFile, log, captureSelection, xrefLinksOf, reveal, showField } from '../lib/ui.svelte.ts';
   import { parseBody } from '../lib/parseBody.ts';
   import { bodyBlocks, type Inline } from '../lib/bodyBlocks.ts';
   import type { InlineRun } from '../lib/inlineMarkdown.ts';
@@ -33,6 +33,28 @@
     if (!bodyEl.contains(range.commonAncestorContainer)) return;
     captureSelection(file.item, sel.toString());
   }
+
+  // A record opens at its top. It used to open wherever the last one was scrolled to
+  // (playtest 2026-12-21). Declared before the two effects below, which scroll on from it.
+  $effect(() => {
+    void file.item;
+    const pane = bodyEl?.closest('.file-region');
+    if (pane) pane.scrollTop = 0;
+  });
+
+  // `next`, j/k and a commit land on a field; if it is off the pane, bring it in.
+  let shownToken = showField.token;
+  $effect(() => {
+    const { token, ref } = showField;
+    if (token === shownToken || !bodyEl) return;
+    shownToken = token;
+    const slot = bodyEl.querySelector(`[data-ref="${ref}"]`);
+    const pane = bodyEl.closest('.file-region');
+    if (!slot || !pane) return;
+    const r = slot.getBoundingClientRect();
+    const p = pane.getBoundingClientRect();
+    if (r.top < p.top || r.bottom > p.bottom) pane.scrollTop += r.top - p.top - p.height / 3;
+  });
 
   // `xref <n>` opens a record AT the line it staked (playtest 2026-12-21: the log said
   // "on screen" while the line sat below the fold). Finds the staked text in the

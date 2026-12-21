@@ -87,7 +87,7 @@ Still open from that playtest:
 - 000 states the rules outright on day 3, and nothing before it says what help costs.
 - `diff` pairs directory rows badly (sprint C needs `diff` anyway).
 - A reload forgets the numbered `xref` list and skips the rest of the 0400 report.
-- Unselected blanks are dim; `docket` overflows the log.
+- `docket` overflows the log.
 - Copy: 000 says "paperclip" and "win condition".
 
 ## Third playtest (2026-12-21, build 0afa95c)
@@ -115,7 +115,32 @@ What it said about the design (the owner's call, nothing changed): every word ca
 out, `xref` makes citing nearly automatic, and 1600 applies no pressure, so refusing Quippy
 costs nothing. First contact prints the answer to a field the player has not tried.
 
+## Fourth playtest (2026-12-21, build 868077e)
+
+A fresh agent with a neutral brief (no mention of help or cost) reached the true ending:
+23 of 23, no Quippy touch. It rated wanting Quippy 0 to 2 out of 10, and `xref` 8. It read
+"exposure 0" in the panel as a price on day 1. "The honest path was never hard or slow
+enough to tempt me." It never saw the grey word. An AI reads long records at no cost, so
+this says little about a tired person, but two runs now point the same way. **Temptation is
+the owner's call; nothing about it has changed.**
+
+Fixed after it (reproduced in Chromium first):
+
+- `cite` typed after a drag fired the `c` hotkey and submitted "ite". The rest of `cite` and
+  `next` is now swallowed, and any other command typed off the line goes to the line.
+  Ctrl+C no longer cites.
+- A record, message or diff opens at its top. `next`, j/k and a commit bring the field in.
+- Letters typed as Quippy lets itself in are put on the command line when it goes.
+- Unselected blanks have an edge. Mail is wrapped once. The ending's manifest shows whole
+  lines and a scrollbar.
+
+Not a bug: the fill of 303#a3 by the 302 commit is announced (`ANNEX — same entry, also
+restored`); the tester missed the line. Left: 000 says "paperclip", the mascot is a diamond
+of bent wire.
+
 ## Waiting on the owner
+
+- What to do about temptation, before sprint C.
 
 - Copy read: the 16 digests (`quippyDigests.ts`), the 1968 line (`ANNEX_REPLY`), the
   notes-back and nudge lines.
@@ -123,4 +148,4 @@ costs nothing. First contact prints the answer to a field the player has not tri
 
 ## Next
 
-One more blind run, with a brief that does not mention help or its cost.
+The owner's pick on temptation, then sprint C.
