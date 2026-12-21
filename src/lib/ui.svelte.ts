@@ -24,7 +24,7 @@ import {
 import type { ForgedCitation } from './corpus.ts';
 import { parseBody } from './parseBody.ts';
 import { session, advanceDay } from './session.svelte.ts';
-import { breaches } from './game.svelte.ts';
+import { breaches, offBoardTouch } from './game.svelte.ts';
 import { STRUGGLE_REJECTS, quippyMorningDue } from './quippy.svelte.ts';
 import { mailArrivingOn } from './mail.svelte.ts';
 
@@ -43,7 +43,7 @@ export const ui = $state<{
    * quippy.svelte.ts "The uninvited returns"): over a field AMBER has refused
    * twice, and first thing on a new day.
    */
-  quippyReason: 'first-contact' | 'summon' | 'struggle' | 'morning';
+  quippyReason: 'first-contact' | 'summon' | 'struggle' | 'morning' | 'notes';
   /** the file currently open in the terminal pane (item id), or null before any open */
   activeFile: string | null;
   /** the anchor_ref of the redacted span the cursor is on, or null */
@@ -440,6 +440,39 @@ export function nudgeQuippy(kind: NudgeKind, ref: string | null = forgeTarget())
 export function clearNudge(): void {
   nudge.kind = null;
   nudge.ref = null;
+}
+
+// ── Notes back (sprint B) ───────────────────────────────────────────────────
+// The strongest thing it can sell: the one thing AMBER takes away. When the
+// player asks for their notes and the pad is empty — and Quippy is holding
+// yesterday's — it arrives with them. Once a day, after first contact, never on a
+// breached board. The notes are not shown until taken; taking them is a touch.
+
+/** Exposure charged for taking the notes back. A touch at any weight forecloses the true ending. */
+export const NOTES_BACK_WEIGHT = 3;
+
+/**
+ * The player looked for notes (`note` / `notes`) and found the pad empty. If
+ * Quippy holds yesterday's and has not offered today, it enters. True if it did.
+ */
+export function notesWanted(): boolean {
+  if (session.notes.length > 0 || !session.kept) return false;
+  if (!session.quippyMet || breaches.size > 0 || session.keptOfferedDay === session.day) return false;
+  session.keptOfferedDay = session.day;
+  ui.quippyReason = 'notes';
+  ui.mode = 'quippy';
+  return true;
+}
+
+/** Take the notes back from Quippy: the pad is restored, and the run is touched. */
+export function takeNotesBack(): number {
+  const k = session.kept;
+  if (!k) return 0;
+  session.notes = [...k.notes, ...session.notes];
+  session.noteAt = [...k.noteAt, ...session.noteAt];
+  session.kept = null;
+  offBoardTouch(`notes:d${k.day}`, NOTES_BACK_WEIGHT);
+  return k.notes.length;
 }
 
 /** The struggle counters, for the save (persist.svelte.ts) — a reload is not a new day. */

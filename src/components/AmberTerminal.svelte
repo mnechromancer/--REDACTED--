@@ -35,6 +35,7 @@
     history,
     pushHistory,
     runEnded,
+    notesWanted,
   } from '../lib/ui.svelte.ts';
   import { session, addNote } from '../lib/session.svelte.ts';
   import { deliveredMail, isRead, markRead, unreadCount, type MailMessage } from '../lib/mail.svelte.ts';
@@ -252,6 +253,7 @@
     const a = arg.trim();
     if (!a) {
       for (const l of notesLines()) log(l, 'system');
+      notesWanted(); // an empty pad, and something else kept yesterday's
       return;
     }
     // A note is written ON the record that is open — it shows in that record's
@@ -464,6 +466,7 @@
       }
       case 'notes':
         for (const line of notesLines()) log(line, 'system');
+        notesWanted();
         break;
       case 'verify':
         for (const line of verifyLines()) log(line, 'system');

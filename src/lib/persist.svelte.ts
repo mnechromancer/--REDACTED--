@@ -25,6 +25,7 @@ import {
   corpus,
   overlay,
   quippyTouched,
+  offBoard,
   anchorOf,
   isReachable,
   recomputeExposure,
@@ -58,7 +59,11 @@ export interface Snapshot {
     notes: string[];
     noteAt: (string | null)[];
     transmitted: boolean;
+    kept?: { day: number; notes: string[]; noteAt: (string | null)[] } | null;
+    keptOfferedDay?: number;
   };
+  /** exposure from assists that filled no field (game.offBoard) */
+  offBoard?: number;
   overlay: Record<string, OverlayEntry>;
   touched: string[];
   mailRead: string[];
@@ -83,7 +88,10 @@ export function snapshot(): Snapshot {
       notes: [...session.notes],
       noteAt: [...session.noteAt],
       transmitted: session.transmitted,
+      kept: session.kept ? plain(session.kept) : null,
+      keptOfferedDay: session.keptOfferedDay,
     },
+    offBoard: offBoard.exposure,
     overlay: plain(overlay),
     touched: [...quippyTouched],
     mailRead: readMailIds(),
@@ -166,6 +174,17 @@ export function restore(s: Snapshot): boolean {
   // counts — the help happened. (Kept verbatim; endState reads only the size.)
   quippyTouched.clear();
   for (const r of s.touched ?? []) if (typeof r === 'string') quippyTouched.add(r);
+  offBoard.exposure = typeof s.offBoard === 'number' && s.offBoard > 0 ? s.offBoard : 0;
+  const k = s.session.kept;
+  session.kept =
+    k && typeof k.day === 'number' && Array.isArray(k.notes)
+      ? {
+          day: k.day,
+          notes: k.notes.filter((n): n is string => typeof n === 'string'),
+          noteAt: k.notes.map((_, i) => (typeof k.noteAt?.[i] === 'string' && corpus[k.noteAt[i] as string] ? k.noteAt[i] : null)),
+        }
+      : null;
+  session.keptOfferedDay = typeof s.session.keptOfferedDay === 'number' ? s.session.keptOfferedDay : 0;
   recomputeExposure();
   evaluateBreaches();
 

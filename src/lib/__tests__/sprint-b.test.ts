@@ -1,0 +1,147 @@
+// Sprint B — temptation. Quippy offers what the player is actually missing.
+// Notes back: the forbidden persistence channel (invariant 7), held by the one
+// character allowed to offer it, and priced as a touch (invariant 5).
+
+import { describe, it, expect, beforeEach } from 'vitest';
+import {
+  loadCorpus, overlay, exposure, breaches, quippyTouched, offBoard, insert, endState, allRefs, anchorOf,
+} from '../game.svelte.ts';
+import { session, resetSession, addNote, notesOn } from '../session.svelte.ts';
+import { ui, clearWorkspace, clearLog, endShift, morning, notesWanted, takeNotesBack, NOTES_BACK_WEIGHT } from '../ui.svelte.ts';
+import { notesLines } from '../os.ts';
+import { snapshot, restore } from '../persist.svelte.ts';
+import { makeCorpus } from './fixtures.ts';
+
+function fresh(): void {
+  loadCorpus(makeCorpus());
+  for (const k of Object.keys(overlay)) delete overlay[k];
+  exposure.value = 0;
+  breaches.clear();
+  quippyTouched.clear();
+  resetSession();
+  session.booting = false;
+  clearWorkspace();
+  clearLog();
+  morning.report = null;
+  ui.mode = 'amber';
+  ui.quippyReason = 'summon';
+}
+beforeEach(fresh);
+
+/** Day 1 with notes and an acquaintance, turned over to day 2. */
+function dayTwoWithKeptNotes(): void {
+  session.quippyMet = true;
+  session.quippyMetDay = 1;
+  addNote('halloran is in the directory', 'SCP-41B-001');
+  addNote('check stack five');
+  endShift();
+  ui.mode = 'amber'; // dismiss its good-morning
+}
+
+describe('notes back — Quippy keeps what 16:00 took', () => {
+  it('the wipe still empties the pad; AMBER shows nothing', () => {
+    dayTwoWithKeptNotes();
+    expect(session.notes).toEqual([]);
+    expect(notesLines()[0]).toContain('empty');
+    expect(notesOn('SCP-41B-001')).toEqual([]);
+    expect(session.kept).toEqual({ day: 1, notes: ['halloran is in the directory', 'check stack five'], noteAt: ['SCP-41B-001', null] });
+  });
+
+  it('offers them when the player looks at an empty pad — once a day', () => {
+    dayTwoWithKeptNotes();
+    expect(notesWanted()).toBe(true);
+    expect(ui.mode).toBe('quippy');
+    expect(ui.quippyReason).toBe('notes');
+    ui.mode = 'amber';
+    expect(notesWanted()).toBe(false);
+  });
+
+  it('does not offer before first contact, on a breached board, or with a pad in use', () => {
+    addNote('x');
+    endShift();
+    expect(notesWanted()).toBe(false); // never met
+    fresh();
+    dayTwoWithKeptNotes();
+    addNote('today');
+    expect(notesWanted()).toBe(false); // the pad is not empty
+    fresh();
+    dayTwoWithKeptNotes();
+    breaches.add('SCP-41B-001');
+    expect(notesWanted()).toBe(false);
+  });
+
+  it('a shift with no notes leaves it nothing to sell', () => {
+    session.quippyMet = true;
+    session.quippyMetDay = 1;
+    endShift();
+    expect(session.kept).toBeNull();
+    expect(notesWanted()).toBe(false);
+  });
+
+  it('refusing costs nothing', () => {
+    dayTwoWithKeptNotes();
+    notesWanted();
+    ui.mode = 'amber';
+    expect(quippyTouched.size).toBe(0);
+    expect(exposure.value).toBe(0);
+    expect(session.notes).toEqual([]);
+  });
+
+  it('taking them restores the pad and its marks, and is a permanent touch', () => {
+    dayTwoWithKeptNotes();
+    notesWanted();
+    expect(takeNotesBack()).toBe(2);
+    expect(session.notes).toEqual(['halloran is in the directory', 'check stack five']);
+    expect(notesOn('SCP-41B-001')).toEqual(['halloran is in the directory']);
+    expect(session.kept).toBeNull();
+    expect(quippyTouched.has('quippy:notes:d1')).toBe(true);
+    expect(exposure.value).toBe(NOTES_BACK_WEIGHT);
+    expect(offBoard.exposure).toBe(NOTES_BACK_WEIGHT);
+    expect(takeNotesBack()).toBe(0); // nothing left to take
+  });
+
+  it('forecloses the true ending even on a board finished by hand', () => {
+    dayTwoWithKeptNotes();
+    takeNotesBack();
+    for (const ref of allRefs()) {
+      if (!ref.startsWith('SCP-41B-000')) insert(ref, anchorOf(ref).truth, 'amber');
+    }
+    const e = endState();
+    expect(e.restored).toBe(e.total);
+    expect(e.quippyAssists).toBe(1);
+    expect(e.outcome).not.toBe('loop-broken');
+  });
+
+  it('its exposure survives later board changes and is one resource with fills', () => {
+    dayTwoWithKeptNotes();
+    takeNotesBack();
+    insert('SCP-41B-001#a1', 'alpha', 'amber');
+    expect(exposure.value).toBe(NOTES_BACK_WEIGHT); // an AMBER commit still costs nothing
+    insert('SCP-41B-002#a1', 'beta', 'quippy');
+    expect(exposure.value).toBeGreaterThan(NOTES_BACK_WEIGHT);
+  });
+
+  it('only yesterday is kept: an untaken offer is gone after the next turnover', () => {
+    dayTwoWithKeptNotes();
+    endShift(); // day 3, no notes written on day 2
+    expect(session.kept).toBeNull();
+  });
+
+  it('the kept notes, the offer ration and the touch survive a reload', () => {
+    dayTwoWithKeptNotes();
+    notesWanted();
+    ui.mode = 'amber';
+    let s = snapshot();
+    fresh();
+    restore(s);
+    expect(session.kept?.notes).toHaveLength(2);
+    expect(notesWanted()).toBe(false); // already offered today
+    takeNotesBack();
+    s = snapshot();
+    fresh();
+    restore(s);
+    expect(exposure.value).toBe(NOTES_BACK_WEIGHT);
+    expect(endState().quippyAssists).toBe(1);
+    expect(session.notes).toHaveLength(2);
+  });
+});

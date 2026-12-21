@@ -10,7 +10,7 @@
   import { anchorOf, resolveSlot, exposure, isReachable } from '../lib/game.svelte.ts';
   import { insert } from '../lib/game.svelte.ts';
   import { untrack } from 'svelte';
-  import { ui, dismissQuippy, spanLabel } from '../lib/ui.svelte.ts';
+  import { ui, dismissQuippy, spanLabel, takeNotesBack } from '../lib/ui.svelte.ts';
   import { session } from '../lib/session.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
   import {
@@ -89,6 +89,17 @@
   });
   const withheld = $derived(uninvited && !shown && band !== 'post-breach');
 
+  // Notes back (sprint B): it holds what 16:00 took. The lines are not shown until
+  // taken — the count is the offer. `returned` holds the tally after the click.
+  const notesOffer = $derived(ui.quippyReason === 'notes');
+  let returned = $state<number | null>(null);
+  $effect(() => {
+    if (ui.mode !== 'quippy') returned = null;
+  });
+  function giveBack() {
+    returned = takeNotesBack();
+  }
+
   const struggleLine = $derived(
     ui.quippyReason === 'struggle' && band !== 'post-breach' ? QUIPPY_STRUGGLE[band] : null,
   );
@@ -96,6 +107,10 @@
   const greeting = $derived(
     inIntro
       ? introLine
+      : notesOffer
+        ? returned !== null
+          ? 'There! All back.'
+          : 'Looking for these?'
       : struggleLine
         ? struggleLine
         : ui.quippyReason === 'morning' && morningLine
@@ -183,6 +198,21 @@
           </span>
           <button type="button" class="q-continue" onclick={advanceIntro}>continue ▸</button>
         </div>
+      {:else if notesOffer}
+        {#if returned === null && session.kept}
+          <div class="q-target">
+            <span class="lbl">yesterday</span>
+            <span class="val">{session.kept.notes.length} note{session.kept.notes.length === 1 ? '' : 's'} · day {session.kept.day}</span>
+          </div>
+          <div class="q-suggestions">
+            <button type="button" class="q-cand" onclick={giveBack}>
+              <span class="ctext">I kept them!</span>
+              <span class="oneclick" aria-hidden="true">give them back ▸</span>
+            </button>
+          </div>
+        {:else if returned !== null}
+          <p class="q-fillline {band}">{returned} note{returned === 1 ? '' : 's'} on your pad. Type notes.</p>
+        {/if}
       {:else if offering && ref && fillable && withheld}
         <div class="q-target">
           <span class="lbl">field</span>

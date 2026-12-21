@@ -54,8 +54,7 @@
       {:else if assistedClose}
         <div class="stamp breached">CONTAINMENT BREACH</div>
         <p class="line">
-          The record went out whole. {e.quippyAssists} field{e.quippyAssists === 1 ? '' : 's'} of it
-          {e.quippyAssists === 1 ? 'was' : 'were'} filled the easy way, and a whole record is
+          The record went out whole. You took the easy way {e.quippyAssists} time{e.quippyAssists === 1 ? '' : 's'}, and a whole record is
           what the entity was waiting on. It needed a hand to finish the filing. It had yours.
         </p>
         <p class="sub">
@@ -65,8 +64,7 @@
       {:else}
         <div class="stamp breached">CONTAINMENT BREACH</div>
         <p class="line">
-          The record has gone soft past holding. {e.quippyAssists} field{e.quippyAssists === 1 ? '' : 's'}
-          {e.quippyAssists === 1 ? 'was' : 'were'} filled the easy way, and the entity
+          The record has gone soft past holding. You took the easy way {e.quippyAssists} time{e.quippyAssists === 1 ? '' : 's'}, and the entity
           used your hand to re-index itself out of containment.
         </p>
         <p class="sub">

@@ -41,6 +41,18 @@ export const session = $state<{
    */
   noteAt: (string | null)[];
   /**
+   * What Quippy kept (sprint B). At 16:00 the station destroys the scratchpad; the
+   * thing riding the batch does not. Yesterday's notes sit here, out of AMBER's
+   * sight, until the player misses them — then it offers them back (ui.notesWanted).
+   * Run state, like its acquaintance: the wipe is exactly what does not reach it.
+   * This IS the forbidden persistence channel of invariant 7, held by the one
+   * character allowed to offer it, and taking it is a touch (game.offBoardTouch).
+   * Only the last shift's notes are kept; a shift with none leaves nothing to offer.
+   */
+  kept: { day: number; notes: string[]; noteAt: (string | null)[] } | null;
+  /** The day Quippy last made the notes offer (once a day), or 0. */
+  keptOfferedDay: number;
+  /**
    * True once a COMPLETE, untainted consignment has gone out at 16:00 — the run is
    * over and the true ending shows. The last commit no longer ends the game on the
    * spot (playtest 2026-12: the ending cut in mid-shift, on a keystroke); the
@@ -54,6 +66,8 @@ export const session = $state<{
   day: 1,
   notes: [],
   noteAt: [],
+  kept: null,
+  keptOfferedDay: 0,
   transmitted: false,
 });
 
@@ -85,6 +99,9 @@ export function notesOn(item: string): string[] {
  * the erasure takes work-product, not consequences).
  */
 export function advanceDay(): void {
+  session.kept = session.notes.length
+    ? { day: session.day, notes: [...session.notes], noteAt: [...session.noteAt] }
+    : null;
   session.notes = [];
   session.noteAt = [];
   session.day += 1;
@@ -98,5 +115,7 @@ export function resetSession(): void {
   session.day = 1;
   session.notes = [];
   session.noteAt = [];
+  session.kept = null;
+  session.keptOfferedDay = 0;
   session.transmitted = false;
 }
