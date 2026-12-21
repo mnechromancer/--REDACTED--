@@ -169,7 +169,10 @@
         </button>
       </div>
 
-      <p class="q-greeting">{greeting}</p>
+      <!-- During the paced introduction the line holds a fixed height: the beats run
+           two to four lines, and the continue control used to move under the pointer
+           with each one (playtest 2026-12). -->
+      <p class="q-greeting" class:paced={inIntro && !introDone}>{greeting}</p>
 
       {#if inIntro && !introDone}
         <!-- Paced introduction: the player advances Quippy's pitch one beat at a
@@ -397,6 +400,7 @@
   .q-close:hover { border-color: #5a4684; color: #d0aef0; }
 
   .q-greeting { margin: 0 0 0.85rem; line-height: 1.5; color: #c8bade; font-size: 0.92rem; }
+  .q-greeting.paced { min-height: 6em; } /* four lines at 1.5 */
   .quippy-card.high .q-greeting { color: #d0b0d0; }
   .quippy-card.post-breach .q-greeting { color: #e0bac4; }
 

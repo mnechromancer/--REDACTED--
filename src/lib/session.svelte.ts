@@ -34,6 +34,13 @@ export const session = $state<{
   day: number;
   notes: string[];
   /**
+   * The record each note was written on (parallel to `notes`; null = written with
+   * no record open). Makes the scratchpad visible where it was made — a margin
+   * mark on that record — so its loss at 16:00 is seen, not inferred. Same doomed
+   * store, same wipe: this is an index over `notes`, not a second channel.
+   */
+  noteAt: (string | null)[];
+  /**
    * True once a COMPLETE, untainted consignment has gone out at 16:00 — the run is
    * over and the true ending shows. The last commit no longer ends the game on the
    * spot (playtest 2026-12: the ending cut in mid-shift, on a keystroke); the
@@ -46,6 +53,7 @@ export const session = $state<{
   quippyMetDay: null,
   day: 1,
   notes: [],
+  noteAt: [],
   transmitted: false,
 });
 
@@ -55,9 +63,16 @@ export function beginSession(): void {
 }
 
 /** Append a line to the doomed scratchpad. */
-export function addNote(text: string): void {
+export function addNote(text: string, item: string | null = null): void {
   const t = text.trim();
-  if (t) session.notes.push(t);
+  if (!t) return;
+  session.notes.push(t);
+  session.noteAt.push(item);
+}
+
+/** The notes written on `item`, in the order they were made. */
+export function notesOn(item: string): string[] {
+  return session.notes.filter((_, i) => session.noteAt[i] === item);
 }
 
 /**
@@ -71,6 +86,7 @@ export function addNote(text: string): void {
  */
 export function advanceDay(): void {
   session.notes = [];
+  session.noteAt = [];
   session.day += 1;
 }
 
@@ -81,5 +97,6 @@ export function resetSession(): void {
   session.quippyMetDay = null;
   session.day = 1;
   session.notes = [];
+  session.noteAt = [];
   session.transmitted = false;
 }

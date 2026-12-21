@@ -247,7 +247,7 @@
         <span class="sel-preview" title={sel.text}>「{truncate(sel.text)}」</span>
       </div>
     {:else}
-      <p class="sel-hint">select prose in a record to stake it</p>
+      <p class="sel-hint">drag across prose in a record to select it · ENTER on the empty line stakes it</p>
     {/if}
   </div>
 

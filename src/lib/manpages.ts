@@ -31,6 +31,8 @@ export const MAN: Record<string, string[]> = {
   cite: [
     'USAGE: cite',
     'stakes the current pane selection into the citation workspace.',
+    'to select: drag across prose in the open record with the pointer.',
+    'then: ENTER (on an empty command line, or off the line), or the c key, or type cite.',
     'costs nothing. needs no target: read any record, stake what stands in it.',
     'a staked span is judged only at commit — PREPARE the field, then INITIATE.',
     'aliases: forge, c.',
@@ -54,15 +56,25 @@ export const MAN: Record<string, string[]> = {
     'lists the mounted consignment and the reference shelf; consignment records carry restoration counts.',
     'ls batch or ls shelf confines the listing to one collection.',
   ],
+  docket: [
+    'USAGE: docket [record]',
+    'the worksheet: every mounted consignment record, its fields, and the state of each.',
+    'states: OUTSTANDING, RESTORED, STRUCK. a restored field may read NO CITATION ON FILE.',
+    'a record with nothing left folds to one line. docket <record> prints its fields in full.',
+    'it reports state. it does not report where a word stands.',
+  ],
   status: [
     'USAGE: status',
     'reports the day, consignment progress, and records eligible for transmittal.',
     'reports the irregularity index. an index above nominal warrants review.',
   ],
   log: [
-    'USAGE: log',
+    'USAGE: log [field | record]',
     'the reconstruction ledger: every field on file, its source, and its citation status.',
     'a field enters the ledger by cited commit or by annex propagation.',
+    'log <field> prints the citation slip: the word, the day filed, the span that grounded it.',
+    'a field is named in full (SCP-41B-101#a1) or by its id in the open record (a1).',
+    'log <record> prints every slip on file for that record.',
   ],
   verify: [
     'USAGE: verify',
@@ -79,8 +91,14 @@ export const MAN: Record<string, string[]> = {
   ],
   note: [
     'USAGE: note [text]',
-    'note <text> adds a line to the scratchpad. bare note lists it.',
+    'note <text> adds a line to the scratchpad, marked on the record that is open.',
+    'bare note lists the scratchpad. so does notes.',
     'the scratchpad is destroyed at 16:00, without exception.',
+  ],
+  notes: [
+    'USAGE: notes',
+    'lists the scratchpad, each line beside the record it was written on.',
+    'a record carrying notes shows them in its margin until 16:00.',
   ],
   end: [
     'USAGE: end',
@@ -101,6 +119,8 @@ export const MAN: Record<string, string[]> = {
   help: [
     'USAGE: help',
     'prints the one-screen command summary.',
+    'on the line: up and down recall typed lines. TAB completes a command or a listed designation.',
+    'recall is working annotation. it does not survive 16:00.',
     'man <cmd> holds the page for each command.',
     'alias: ?.',
   ],

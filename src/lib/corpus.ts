@@ -170,6 +170,17 @@ export interface OverlayEntry {
    * audit. The four-state grammar's contradiction state survives; its cause changed.
    */
   contradicts_truth?: boolean;
+  /**
+   * The paperwork of a cited commit (sprint A — the citation slip): the forged
+   * spans that grounded the word when AMBER accepted it, and the day it was
+   * filed. Set only on an AMBER commit; a propagated entry carries the day alone;
+   * a Quippy fill carries neither span (no citation on file — the designed tell).
+   * Record text only: a span is prose that stands in a reachable record, so the
+   * slip persists nothing the player wrote. `log <field>` prints it.
+   */
+  cited?: ForgedCitation[];
+  /** the day (1-based) this entry was written — printed on its slip */
+  day?: number;
 }
 
 // ── Corpus container ───────────────────────────────────────────────────

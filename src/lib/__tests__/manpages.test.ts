@@ -8,6 +8,8 @@ import { MAN, MAN_ALIASES, manPage, manIndex } from '../manpages.ts';
 
 /** The canonical page set the work order requires, in display order. */
 const REQUIRED = [
+  'docket',
+  'notes',
   'open',
   'next',
   'cite',

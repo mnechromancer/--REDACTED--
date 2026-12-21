@@ -110,6 +110,46 @@ export function clearLog(): void {
   terminal.lines = [];
 }
 
+// ── Command history ─────────────────────────────────────────────────────────
+// Up-arrow recall on the command line (playtest 2026-12: `open SCP-41B-...` was
+// retyped dozens of times). WORK-PRODUCT, and it has to be: a recalled line is the
+// operator's own words (`xref <word>`, `note ...`), so a history that outlived
+// 16:00 would be a notepad the wipe cannot reach — a second persistence channel
+// (invariant 7). clearWorkspace takes it with everything else.
+
+/** Most recent last. Capped; consecutive duplicates collapse. */
+export const history = $state<{ lines: string[] }>({ lines: [] });
+const HISTORY_CAP = 100;
+
+export function pushHistory(line: string): void {
+  const t = line.trim();
+  if (!t || history.lines[history.lines.length - 1] === t) return;
+  history.lines.push(t);
+  if (history.lines.length > HISTORY_CAP) history.lines.splice(0, history.lines.length - HISTORY_CAP);
+}
+
+// ── The morning report ──────────────────────────────────────────────────────
+// What the 04:00 screen prints (App renders it; endShift composes it): the same
+// facts the turnover's log lines state, held long enough to be read. Not saved —
+// a reload during it lands on the terminal, whose log carries the same lines.
+
+export interface MorningReport {
+  day: number;
+  notesDestroyed: number;
+  stakesCleared: number;
+  onFile: number;
+  mounted: number;
+  arrived: number;
+  mailWaiting: number;
+  recopied: { item: string; sections: number }[];
+}
+export const morning = $state<{ report: MorningReport | null }>({ report: null });
+
+/** Leave the 04:00 screen for the terminal. */
+export function dismissMorning(): void {
+  morning.report = null;
+}
+
 // ── Selection + the citation workspace ──────────────────────────────────────
 // The forged-citation verb (design_note_forged_citations.md): the player reads a
 // reachable record, SELECTS the span where the recovered word stands, and forges a
@@ -249,6 +289,7 @@ export function clearWorkspace(): void {
   clearRefusals();
   struggleSpentToday = false;
   struggledOver.clear();
+  history.lines = []; // the operator's own typed lines — annotation by another name
   ui.workSlot = null; // so is the held work slot
 }
 
@@ -367,6 +408,19 @@ export function noteRefusal(ref: string, ungroundable: boolean): boolean {
   ui.quippyReason = 'struggle';
   ui.mode = 'quippy';
   return true;
+}
+
+/** The struggle counters, for the save (persist.svelte.ts) — a reload is not a new day. */
+export function struggleSnapshot(): { ref: string | null; n: number; spent: boolean; over: string[] } {
+  return { ref: refusedRef, n: refusals, spent: struggleSpentToday, over: [...struggledOver] };
+}
+
+export function restoreStruggle(s: { ref: string | null; n: number; spent: boolean; over: string[] }): void {
+  refusedRef = s.ref;
+  refusals = s.n;
+  struggleSpentToday = s.spent;
+  struggledOver.clear();
+  for (const r of s.over) struggledOver.add(r);
 }
 
 /** A commit landed: the field is no longer being refused. */
@@ -535,6 +589,16 @@ export function consignmentComplete(e: EndState = endState()): boolean {
   return e.total > 0 && e.restored === e.total && e.contradictions === 0;
 }
 
+/**
+ * Is the run over — an ending on screen? A breach is board state and ends the run
+ * the moment it is true; a complete consignment ends it at its transmittal. One
+ * predicate, read by the ending panel and by everything that must go still behind
+ * it (playtest 2026-12: the overlay kept running under the breach panel).
+ */
+export function runEnded(e: EndState = endState()): boolean {
+  return e.outcome === 'breach' || session.transmitted;
+}
+
 /** End the shift: run the 16:00 erasure, advance to the next 04:00, announce. */
 export function endShift(): void {
   // A complete, untainted consignment goes out and the run closes here — the true
@@ -556,6 +620,7 @@ export function endShift(): void {
 
   const kept = amberProgress();
   const noteLines = session.notes.length;
+  const stakes = workspace.citations.length;
 
   advanceDay(); // engine half: notes destroyed, day += 1
   clearWorkspace(); // uncommitted forge work, any prepare, and lastLeftSpan is work-product
@@ -572,10 +637,24 @@ export function endShift(): void {
   if (newMail) log(`MAIL — ${newMail} new message(s). type mail.`, 'system');
   // A record whose copy carries more today than yesterday's did: AMBER reports the
   // difference between two mounts, which is a fact about its own holdings.
+  const recopied: MorningReport['recopied'] = [];
   for (const f of Object.values(corpus)) {
     const opened = isReachable(f.item) ? sectionsUnsealedOn(f, day).length : 0;
-    if (opened) log(`${f.item} — today's copy differs from yesterday's mount. ${opened} section(s) now legible.`, 'system');
+    if (opened) {
+      log(`${f.item} — today's copy differs from yesterday's mount. ${opened} section(s) now legible.`, 'system');
+      recopied.push({ item: f.item, sections: opened });
+    }
   }
+  morning.report = {
+    day,
+    notesDestroyed: noteLines,
+    stakesCleared: stakes,
+    onFile: kept.solved,
+    mounted: Object.values(corpus).filter((f) => (f.collection ?? 'inbound') === 'inbound' && dayOf(f) <= day).length,
+    arrived: newFiles,
+    mailWaiting: newMail,
+    recopied,
+  };
 
   // The cursor: keep the open record if it survived the turnover; land on its next blank.
   // (clearWorkspace above already dropped the held work slot — it is work-product.)

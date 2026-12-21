@@ -40,6 +40,14 @@ Prior roadmaps (the v1 epic/milestone table, the v2 phase ledger) live in git hi
   subagents (P4-3), S4/S5 amber-voice, S6 invariant audit clean (two should-fixes
   landed: duplicate-forge announcement, F2 predicate extracted + tested). 251 tests;
   decisions P4-1…P4-6 in `sprint_04_content.md`.*
+- **Playtest fixes + sprint A — the floor.** A blind playtest (2026-12-18) and its
+  fixes (sealed self-file sections, Quippy's rationed uninvited returns, the ending at
+  `end`, the assisted-complete breach); then sprint A of the next-phase plan: save and
+  resume across a reload (there was no save — every store was module memory), command
+  recall + Tab completion, `docket`, citation slips + the ending's manifest, notes shown
+  on their record, the 04:00 report screen. ✅ *done 2026-12-21 — 326 tests; honest and
+  assisted runs driven through the built UI with a reload at each point; decisions
+  A-1…A-6 in `sprint_a_floor.md`.*
 - **Phase 5 — Quippy's widening.** Ghost-text, summarize, batch fill, memory-across-the-
   wipe; band tuning over the day structure.
 - **Phase 6 — the graph.** `map` — the wiki-graph as a first-class AMBER tool.
@@ -56,6 +64,7 @@ Prior roadmaps (the v1 epic/milestone table, the v2 phase ledger) live in git hi
 | 2 — Opening | ✅ done (2026-07-05) |
 | 3 — OS | ✅ done (2026-07-07) |
 | 4 — Context-puzzle content | ✅ done (2026-07-13) |
+| Playtest fixes + sprint A (the floor) | ✅ done (2026-12-21) |
 | 5 — Quippy's widening | next |
 | 6–7 | horizon |
 

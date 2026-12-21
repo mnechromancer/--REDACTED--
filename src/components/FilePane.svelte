@@ -12,6 +12,7 @@
   import { bodyBlocks, type Inline } from '../lib/bodyBlocks.ts';
   import type { InlineRun } from '../lib/inlineMarkdown.ts';
   import SlotSpan from './SlotSpan.svelte';
+  import { notesOn } from '../lib/session.svelte.ts';
 
   let { file }: { file: ScpFile } = $props();
 
@@ -47,6 +48,10 @@
 
   const accessible = $derived(isReachable(file.item));
 
+  // The scratchpad lines written on this record (sprint A): pencilled under the
+  // header until 16:00 takes them. Shown so the loss is seen — nothing new is kept.
+  const pencilled = $derived(notesOn(file.item));
+
   // Cross-file propagation pulse: flash when a slot here changes because a linked
   // slot elsewhere was edited, so the ripple is visible where it lands.
   const propagatedCount = $derived(
@@ -66,6 +71,24 @@
   });
 
   const blocks = $derived(accessible ? bodyBlocks(parseBody(readableBody(file))) : []);
+
+  // A margin note stands BESIDE the prose that follows it, not in a row of its own.
+  // Each note used to hold one grid row: a long note beside a short paragraph pushed
+  // the rest of the record below it, and on the day-1 self-file (one line of header,
+  // one long note, everything else sealed) the first screen was a callout beside
+  // empty space with the sealed bars out of sight (playtest 2026-12 — it read as
+  // broken, not withheld). A note now spans the rows of every main block up to the
+  // next note, so the record reads on down the left while the note runs alongside.
+  const noteSpan = $derived.by(() => {
+    const spans = new Map<number, number>();
+    blocks.forEach((b, i) => {
+      if (b.kind !== 'margin') return;
+      let n = 1; // the row it shares with the block before it
+      for (let j = i + 1; j < blocks.length && blocks[j].kind !== 'margin'; j++) n++;
+      spans.set(i, n);
+    });
+    return spans;
+  });
 
   // A record with no marginalia gives the gutter back to the prose (playtest 2026-12:
   // the body held to half the pane beside an empty reserved margin).
@@ -102,6 +125,13 @@
     {#if pulsing}<span class="ripple-tag" aria-hidden="true">◂ XREF UPDATED</span>{/if}
   </div>
 
+  {#if accessible && pencilled.length}
+    <aside class="pencil" aria-label="your notes on this record — destroyed at 16:00">
+      <span class="pencil-tag">✎ WORKING ANNOTATION · {pencilled.length} line(s) · cancels 1600</span>
+      {#each pencilled as n, i (i)}<p class="pencil-line">{n}</p>{/each}
+    </aside>
+  {/if}
+
   {#if !accessible}
     <div class="lockout">
       <p>&gt; NOT YET REACHABLE</p>
@@ -130,7 +160,7 @@
         {:else if block.kind === 'object-class'}
           <p class="object-class col-main">{@render styled(block.runs)}</p>
         {:else if block.kind === 'margin'}
-          <aside class="margin-note col-gutter" aria-label="archivist margin note">{@render styled(block.runs)}</aside>
+          <aside class="margin-note col-gutter" style="grid-row: span {noteSpan.get(i) ?? 1}" aria-label="archivist margin note">{@render styled(block.runs)}</aside>
         {:else if block.kind === 'item'}
           <p class="col-main item"><span class="item-marker">{block.marker === '-' ? '–' : block.marker}</span>{' '}<span class="item-text">{@render inline(block.inlines)}</span></p>
         {:else}
@@ -159,6 +189,19 @@
   @media (prefers-reduced-motion: reduce) { .file-pane.pulsing { animation: none; } }
 
   /* A boxed Foundation dossier header — item # / class / site, an institutional banner. */
+  /* Pencil, not print: the operator's own hand on the station's paper. Dashed and
+     dim so it never reads as part of the record. */
+  .pencil {
+    margin: 0.35rem 0 0.2rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px dashed var(--amber-edge-bright, #6a5220);
+    color: var(--amber-fg-dim, #8a6a2c);
+    font-size: 0.92em;
+    user-select: none; /* a note is not record text: it cannot be staked */
+  }
+  .pencil-tag { display: block; font-size: 0.8em; letter-spacing: 0.08em; color: var(--amber-fg-faint, #5a4720); }
+  .pencil-line { margin: 0.1rem 0 0; font-style: italic; }
+  .pencil-line::before { content: '✎ '; font-style: normal; }
   .pane-head {
     display: flex;
     align-items: baseline;
@@ -206,7 +249,7 @@
   @media (max-width: 58rem) {
     /* Narrow screens: the margin collapses, the note drops inline under its passage. */
     .body { grid-template-columns: 1fr; column-gap: 0; }
-    .col-gutter { grid-column: 1; }
+    .col-gutter { grid-column: 1; grid-row: auto !important; } /* one column: no spanning */
   }
 
   .body h1 {

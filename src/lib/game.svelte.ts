@@ -387,6 +387,7 @@ export function commitWithCitations(
   if (anchor.grounding.kind === 'teaching') {
     if (good.length === 0) return { ok: false, reason: 'uncited' }; // go find and forge the span
     const propagatedTo = insert(ref, anchor.truth, 'amber', canPropagateTo);
+    fileSlip(ref, good);
     return { ok: true, citedBy: good, propagatedTo };
   }
 
@@ -395,7 +396,19 @@ export function commitWithCitations(
   const grounded = good.length * GROUNDING_PER_CITE;
   if (grounded < threshold) return { ok: false, reason: 'insufficient', grounded, threshold, citedBy: good };
   const propagatedTo = insert(ref, anchor.truth, 'amber', canPropagateTo);
+  fileSlip(ref, good);
   return { ok: true, citedBy: good, grounded, threshold, propagatedTo };
+}
+
+/**
+ * File the accepted citation with its commit (the citation slip). Only the spans
+ * that actually grounded the word are kept, as plain copies. A field that already
+ * carries a slip keeps it — the first accepted case is the one on file.
+ */
+function fileSlip(ref: string, good: ForgedCitation[]): void {
+  const o = overlay[ref];
+  if (!o || o.via === 'quippy' || o.cited) return;
+  o.cited = good.map((c) => ({ item: c.item, text: c.text }));
 }
 
 // ── Display ────────────────────────────────────────────────────────────
@@ -506,7 +519,7 @@ export function insert(
   // 1. Write the inserted value, stamped with its route; mark a wrong fill. A Quippy
   //    fill ALSO marks the ref permanently tainted (user decision: no redemption — the
   //    true win requires the slot was NEVER Quippy-touched, even if later AMBER-cited).
-  overlay[ref] = { anchor_ref: ref, value, source: 'inserted', via, ...(wrong ? { contradicts_truth: true } : {}) };
+  overlay[ref] = { anchor_ref: ref, value, source: 'inserted', via, day: session.day, ...(wrong ? { contradicts_truth: true } : {}) };
   if (via === 'quippy') quippyTouched.add(ref);
 
   // 2. Propagate the WORD to every co-carrier of this concept whose own truth IS
@@ -529,6 +542,7 @@ export function insert(
         source: 'propagated',
         via, // a ripple inherits its cause's route (R§6.3; watch item 2)
         caused_by: ref,
+        day: session.day,
       };
       if (via === 'quippy') quippyTouched.add(targetRef); // a Quippy ripple taints permanently too
       propagatedTo.push(targetRef);
