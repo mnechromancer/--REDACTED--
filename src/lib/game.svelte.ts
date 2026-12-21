@@ -401,14 +401,14 @@ export function commitWithCitations(
 }
 
 /**
- * File the accepted citation with its commit (the citation slip). Only the spans
- * that actually grounded the word are kept, as plain copies. A field that already
+ * File the accepted citation with its commit (the citation slip): the designations
+ * of the records whose spans grounded the word — not the spans. A field that already
  * carries a slip keeps it — the first accepted case is the one on file.
  */
 function fileSlip(ref: string, good: ForgedCitation[]): void {
   const o = overlay[ref];
-  if (!o || o.via === 'quippy' || o.cited) return;
-  o.cited = good.map((c) => ({ item: c.item, text: c.text }));
+  if (!o || o.via === 'quippy' || o.citedIn) return;
+  o.citedIn = [...new Set(good.map((c) => c.item))];
 }
 
 // ── Display ────────────────────────────────────────────────────────────

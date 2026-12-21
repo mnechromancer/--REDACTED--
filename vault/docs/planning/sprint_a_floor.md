@@ -36,12 +36,11 @@ operate. Everything here was checked against invariants 3 (AMBER never volunteer
   name AMBER holds no page for.
 - **A-4 — the docket prints states, not words and not sources.** A field inside a sealed
   section is not on it.
-- **A-5 — a slip stores record text only.** The spans that grounded an accepted commit
-  are kept on the overlay entry (`cited`, `day`) and printed clipped to a window around
-  the word. This presses invariant 7 lightly: *which* span the operator chose survives
-  the wipe. It is prose from a record that is still mounted, attached to a word already
-  on the board, so it carries nothing forward that `xref` would not return. Flagged for
-  the owner's ruling; cut `cited` from the save and the slip falls back to "CITED COMMIT".
+- **A-5 — a slip names the source record, never the span.** Ruled by the owner
+  2026-12-21. The first build kept the spans that grounded an accepted commit, which let
+  the operator's choice of words cross 16:00. The overlay entry now keeps `citedIn`
+  (designations) and `day` only; the slip and the manifest print those. Pinned by test:
+  no span text is in the save.
 - **A-6 — the morning is a screen.** `endShift` composes a report; `App` types it. The
   log lines stay (a reload during the screen lands on them). Quippy's good-morning comes
   after it.
@@ -55,6 +54,5 @@ operate. Everything here was checked against invariants 3 (AMBER never volunteer
   clause-stacking, no literary verbs). Sprint B's offers are written the same way. Still the owner's: first-contact beats one to
   five are in the earlier calm register, and beat five's "One click" is true only on a
   summon.
-- A-5 above.
 - Not rebuilt on reload: the first-contact beat counter and the day-3 continuity
   greeting's spent flag (panel-local). A reload mid-introduction replays it from beat one.

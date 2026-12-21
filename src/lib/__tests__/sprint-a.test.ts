@@ -41,7 +41,7 @@ import {
 import { markRead, isRead, resetMail } from '../mail.svelte.ts';
 import { snapshot, restore, readSave, writeSave, clearSave, SAVE_KEY, type Snapshot } from '../persist.svelte.ts';
 import { complete, COMMANDS } from '../complete.ts';
-import { docketLines, slipLines, manifestLines, notesLines, clipAround } from '../os.ts';
+import { docketLines, slipLines, manifestLines, notesLines } from '../os.ts';
 import { manIndex } from '../manpages.ts';
 import { makeCorpus } from './fixtures.ts';
 
@@ -325,16 +325,18 @@ describe('docket — states, never sources, never words', () => {
 });
 
 describe('citation slips — the commit paperwork', () => {
-  it('files the grounding span and the day with an AMBER commit', () => {
+  it('files the source record and the day with an AMBER commit — never the span', () => {
     session.day = 2;
     commitWithCitations(F1, 'alpha', [ALPHA_SPAN, { item: 'SCP-41B-003', text: 'no such word here' }]);
-    expect(overlay[F1].cited).toEqual([ALPHA_SPAN]); // only the span that grounded it
+    expect(overlay[F1].citedIn).toEqual(['SCP-41B-002']); // only the record that grounded it
+    expect(JSON.stringify(snapshot().overlay)).not.toContain('the holding'); // the chosen span is not kept
     expect(overlay[F1].day).toBe(2);
     const slip = slipLines(F1, null)!.join('\n');
     expect(slip).toContain('CITATION SLIP — SCP-41B-001#a1');
     expect(slip).toContain('「alpha」');
     expect(slip).toContain('DAY 2 · CITED COMMIT');
-    expect(slip).toContain('SOURCE .... SCP-41B-002 「the holding alpha names」');
+    expect(slip).toContain('SOURCE .... SCP-41B-002');
+    expect(slip).not.toContain('the holding');
   });
 
   it('resolves a bare field id against the open record, and a record to all its slips', () => {
@@ -353,22 +355,13 @@ describe('citation slips — the commit paperwork', () => {
     const q = slipLines(F2, null)!.join('\n');
     expect(q).toContain('NO CITATION ON FILE');
     expect(q).not.toContain('SOURCE');
-    expect(overlay[F2].cited).toBeUndefined();
+    expect(overlay[F2].citedIn).toBeUndefined();
   });
 
   it('prints nothing for a field with nothing on file — least of all its word', () => {
     const text = slipLines(F1, null)!.join('\n');
     expect(text).toContain('no reconstruction on file');
     expect(text).not.toContain('alpha');
-  });
-
-  it('clips a long span to a window around the word', () => {
-    const long = `${'x '.repeat(80)}alpha${' y'.repeat(80)}`;
-    const cut = clipAround(long, 'alpha', 40);
-    expect(cut).toContain('alpha');
-    expect(cut.length).toBeLessThanOrEqual(42);
-    expect(cut.startsWith('…') && cut.endsWith('…')).toBe(true);
-    expect(clipAround('short alpha', 'alpha')).toBe('short alpha');
   });
 
   it('the manifest lists every scheduled field on file, and never the self-file', () => {

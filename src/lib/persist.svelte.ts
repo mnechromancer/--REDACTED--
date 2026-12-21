@@ -150,7 +150,7 @@ export function restore(s: Snapshot): boolean {
     const via: Via = e.via === 'quippy' ? 'quippy' : 'amber';
     const wrong = e.value !== anchorOf(ref).truth;
     if (wrong && via === 'amber') continue; // an AMBER entry can only ever hold the truth
-    const cited = Array.isArray(e.cited) ? e.cited.map(citation).filter((c): c is ForgedCitation => !!c) : undefined;
+    const citedIn = Array.isArray(e.citedIn) ? e.citedIn.filter((x): x is string => typeof x === 'string' && !!corpus[x]) : undefined;
     overlay[ref] = {
       anchor_ref: ref,
       value: e.value,
@@ -158,7 +158,7 @@ export function restore(s: Snapshot): boolean {
       via,
       ...(e.source === 'propagated' && refExists(e.caused_by) ? { caused_by: e.caused_by } : {}),
       ...(wrong ? { contradicts_truth: true } : {}),
-      ...(cited && via === 'amber' ? { cited } : {}),
+      ...(citedIn && via === 'amber' ? { citedIn } : {}),
       ...(typeof e.day === 'number' ? { day: e.day } : {}),
     };
   }

@@ -34,7 +34,7 @@ IndexedDB (`idb`) + localStorage. **Already scaffolded and built** — pipeline,
 forged-citation engine (citation workspace + pinned PREPARE/INITIATE unredaction),
 propagation, exposure/lures/taint, breaches, endings, 80s AMBER register, the Phase-3
 OS surface (concordance/diff/man/ls/status/log/verify), save/resume
-(`persist.svelte.ts`, localStorage); 326 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
+(`persist.svelte.ts`, localStorage); 325 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
 `npm run test`. Do **not** re-scaffold. Deploys to GitHub Pages on push to `main`
 (`.github/workflows/deploy.yml` — rebuilds corpus, tests gate the publish). Obsidian
 authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).

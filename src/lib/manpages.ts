@@ -72,7 +72,7 @@ export const MAN: Record<string, string[]> = {
     'USAGE: log [field | record]',
     'the reconstruction ledger: every field on file, its source, and its citation status.',
     'a field enters the ledger by cited commit or by annex propagation.',
-    'log <field> prints the citation slip: the word, the day filed, the span that grounded it.',
+    'log <field> prints the citation slip: the word, the day filed, the record it was cited from.',
     'a field is named in full (SCP-41B-101#a1) or by its id in the open record (a1).',
     'log <record> prints every slip on file for that record.',
   ],

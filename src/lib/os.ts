@@ -306,22 +306,9 @@ export function docketLines(arg = ''): string[] | null {
 
 // ── The citation slip (sprint A) ────────────────────────────────────────────
 // `log <field>` prints one ledger entry as a slip: the word, how it was filed, the
-// day, and the span(s) that grounded it. Everything on a slip is already on the
-// board or in a mounted record: the word is on screen in its field, and a span is
-// prose standing in a record the day gate still mounts. The span prints CLIPPED to
-// a window around the word — the slip is paperwork for one word, not a second copy
-// of the page it came from.
-
-/** At most `max` characters of `text`, centred on its first occurrence of `word`. */
-export function clipAround(text: string, word: string, max = 64): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  if (flat.length <= max) return flat;
-  const at = Math.max(0, flat.toLowerCase().indexOf(word.toLowerCase()));
-  let start = Math.max(0, at - Math.floor((max - word.length) / 2));
-  if (start + max > flat.length) start = flat.length - max;
-  const cut = flat.slice(start, start + max);
-  return `${start > 0 ? '…' : ''}${cut}${start + max < flat.length ? '…' : ''}`;
-}
+// day, and the record(s) it was cited from. The slip names the source record and
+// stops there: the span the operator selected is their work-product and is not kept
+// (decision A-5). Naming the record tells them nothing the concordance would not.
 
 function filedAs(o: OverlayEntry): string {
   if (o.via === 'quippy') return 'NO CITATION ON FILE';
@@ -338,9 +325,8 @@ function slipFor(ref: string): string[] {
     `  FILED ..... ${o.day ? `DAY ${o.day} · ` : ''}${filedAs(o)}`,
   ];
   if (o.via !== 'quippy' && o.source === 'inserted') {
-    const cited = o.cited ?? [];
-    if (cited.length === 0) lines.push('  SOURCE .... span not retained');
-    for (const c of cited) lines.push(`  SOURCE .... ${c.item} 「${clipAround(c.text, o.value)}」`);
+    const from = o.citedIn ?? [];
+    lines.push(`  SOURCE .... ${from.length ? from.join(' · ') : 'not recorded'}`);
   }
   return lines;
 }
@@ -386,7 +372,7 @@ export function manifestLines(): string[] {
           ? 'NO CITATION ON FILE'
           : o.source === 'propagated'
             ? `ANNEX OF ${o.caused_by ?? '[UNRECORDED]'}`
-            : (o.cited ?? []).map((c) => `${c.item} 「${clipAround(c.text, o.value, 44)}」`).join(' + ') || 'CITED COMMIT';
+            : (o.citedIn ?? []).join(' + ') || 'CITED COMMIT';
       lines.push(`${ref} · 「${o.value}」 · ${o.day ? `DAY ${o.day} · ` : ''}${src}`);
     }
   }

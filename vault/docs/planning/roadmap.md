@@ -45,7 +45,7 @@ Prior roadmaps (the v1 epic/milestone table, the v2 phase ledger) live in git hi
   `end`, the assisted-complete breach); then sprint A of the next-phase plan: save and
   resume across a reload (there was no save — every store was module memory), command
   recall + Tab completion, `docket`, citation slips + the ending's manifest, notes shown
-  on their record, the 04:00 report screen. ✅ *done 2026-12-21 — 326 tests; honest and
+  on their record, the 04:00 report screen. ✅ *done 2026-12-21 — 325 tests; honest and
   assisted runs driven through the built UI with a reload at each point; decisions
   A-1…A-6 in `sprint_a_floor.md`.*
 - **Phase 5 — Quippy's widening.** Ghost-text, summarize, batch fill, memory-across-the-
