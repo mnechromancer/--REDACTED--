@@ -17,7 +17,9 @@
   // ungrounded/wrong one prints a terse reject and writes nothing — prepare stays
   // active so the player can fix their case. Quippy's one-click panel bypasses all
   // of it.
+  import { untrack } from 'svelte';
   import {
+    corpus,
     anchorOf,
     resolveSlot,
     insert,
@@ -114,10 +116,15 @@
   // for its word after the first one. Taking the keyboard there dropped the player's
   // next `xref <n>` into the WORD box. Focus moves only once the staked case reaches
   // the field's threshold — the same count the GROUNDING meter already shows.
+  // Only the token is tracked: PREPARE itself leaves the keyboard on the command line.
+  let listEl = $state<HTMLUListElement | null>(null);
   $effect(() => {
-    if (focusWord.token === 0 || !prepare.ref) return;
-    if (isInference && groundedNow < threshold) return;
-    wordEl?.focus();
+    if (focusWord.token === 0) return;
+    untrack(() => {
+      listEl?.children[focusWord.index]?.scrollIntoView({ block: 'nearest' });
+      if (!prepare.ref || (isInference && groundedNow < threshold)) return;
+      wordEl?.focus();
+    });
   });
 
   // Quippy's ghost-text in AMBER's WORD box. Looking is free; Tab (or its chip) takes
@@ -140,19 +147,33 @@
     forgeCitation();
   }
 
-  // AMBER refuses in error-code register — states the fault, offers no consolation.
+  // AMBER refuses in error-code register — states the fault, offers no consolation. Each
+  // line names the field it judged: the prepared field stays pinned while other records
+  // are open, so a bare reject read as a verdict on the record on screen (playtest
+  // 2026-12-21).
   const REASON_LINE: Record<CommitReason, string> = {
-    'wrong-word': 'E11 REJECT — value does not match the held word. commit aborted.',
+    'wrong-word': 'value does not match the held word. commit aborted.',
     uncited:
-      'E21 REJECT — no forged citation carries this word. select the span where it stands and forge it. commit aborted.',
+      'no forged citation carries this word. select the span where it stands and forge it. commit aborted.',
     insufficient:
-      'E22 REJECT — grounding below threshold. forge more corroborating spans. commit aborted.',
+      'grounding below threshold. forge more corroborating spans. commit aborted.',
     ungroundable:
-      'E30 REJECT — no reachable record grounds this field yet. open the records it cross-references. commit aborted.',
+      'no reachable record grounds this field yet. open the records it cross-references. commit aborted.',
   };
 
+  const REASON_CODE: Record<CommitReason, string> = {
+    'wrong-word': 'E11',
+    uncited: 'E21',
+    insufficient: 'E22',
+    ungroundable: 'E30',
+  };
+
+  function reject(code: string, line: string, target: string) {
+    log(`${code} REJECT — ${spanLabel(target)}: ${line}`, 'reject');
+  }
+
   const OWN_RECORD_LINE =
-    'E23 REJECT — a record cannot ground its own field. cite the word where it stands in another record. commit aborted.';
+    'a record cannot ground its own field. cite the word where it stands in another record. commit aborted.';
 
   function initiate() {
     if (!prepare.ref || !word.trim()) return;
@@ -163,7 +184,12 @@
         ? `grounded ${r.grounded}/${r.threshold}`
         : `cited ${r.citedBy?.length ?? 0}`;
       log(`COMMIT OK — ${spanLabel(targetRef)} := "${word.trim()}" [${how}; via AMBER; exposure +0]`, 'ok');
-      if (r.propagatedTo && r.propagatedTo.length) logPropagation(targetRef, r.propagatedTo);
+      if (r.propagatedTo && r.propagatedTo.length) {
+        logPropagation(targetRef, r.propagatedTo);
+        // Fields that carry the same word fill with it. Said here, or the tally jumps
+        // unexplained (playtest 2026-12-21).
+        log(`ANNEX — same entry, also restored: ${r.propagatedTo.map(spanLabel).join(', ')}.`, 'ok');
+      }
       // Snap the view back to the record the word just landed in (playtest fix): the
       // player may have been reading a shelf volume, or another record entirely, to
       // find the grounding — without this the unredaction lands somewhere off screen
@@ -198,10 +224,11 @@
       // The staked span carries the word but stands in the field's OWN record (a
       // filled field's line is on screen, and xref lists it). The plain E21 said no
       // citation carries the word, which the screen contradicts — name the real fault.
-      log(OWN_RECORD_LINE, 'reject');
+      reject('E23', OWN_RECORD_LINE, targetRef);
       noteRefusal(targetRef, false);
     } else {
-      log(REASON_LINE[r.reason ?? 'uncited'], 'reject');
+      const reason = r.reason ?? 'uncited';
+      reject(REASON_CODE[reason], REASON_LINE[reason], targetRef);
       // A second refusal of the same field is where the easy tool steps in
       // (ui.noteRefusal — rationed; never for E30).
       noteRefusal(targetRef, r.reason === 'ungroundable');
@@ -222,6 +249,9 @@
     {#if prepare.ref}
       <span class="lbl prepared">UNREDACTION PREPARED</span>
       <span class="target">{spanLabel(prepare.ref)}</span>
+      {#if ui.activeFile && ui.activeFile !== splitRef(prepare.ref).item}
+        <span class="held">◂ held · {ui.activeFile} on screen</span>
+      {/if}
     {:else}
       <span class="lbl">CONCORDANCE</span>
       {#if ref}<span class="target">{spanLabel(ref)}</span>{/if}
@@ -229,12 +259,17 @@
     {/if}
   </div>
 
+  <!-- The evidence scrolls; the header above and the commit controls below do not
+       (playtest 2026-12-21: a full workspace pushed WORD and INITIATE off the panel). -->
+  <div class="lk-scroll">
   {#if ref && anchor}
     {#if settled && !prepare.ref}
       <p class="note subdued">
         FIELD RESTORED. Citation on file. `next` steps to the next outstanding field;
         `next doc` to the next record.
       </p>
+    {:else if ungroundable && corpus[splitRef(ref).item].entity_self}
+      <p class="note orphan">NO REACHABLE RECORD GROUNDS THIS FIELD. This record is not scheduled for transmittal.</p>
     {:else if ungroundable}
       <p class="note orphan">
         NO REACHABLE RECORD GROUNDS THIS FIELD. It depends on records you have not opened.
@@ -243,8 +278,8 @@
     {:else}
       <p class="note">
         {#if isInference}
-          ASSEMBLE GROUNDING. No single record states this word. Forge spans of corroborating
-          context from the records you have read; AMBER commits once grounding reaches threshold.
+          ASSEMBLE GROUNDING. This field takes {threshold} citations. Forge {threshold} different spans
+          that carry the word, from the records you have read; AMBER commits once grounding reaches threshold.
         {:else}
           FORGE A CITATION. Find the word where it stands in another record, select that span,
           and forge it into your workspace. AMBER judges the citation at commit.
@@ -284,7 +319,7 @@
         <span class="lbl">WORKSPACE</span>
         <span class="count">{workspace.citations.length}</span>
       </div>
-      <ul class="buffer">
+      <ul class="buffer" bind:this={listEl}>
         {#each workspace.citations as c, i (c.item + c.text + i)}
           {#if prepare.ref}
             {@const isSel = prepare.selected.includes(i)}
@@ -314,6 +349,8 @@
       </ul>
     </div>
   {/if}
+
+  </div>
 
   <!-- UNREDACT — commit: either the entry point (PREPARE) or, once prepared, the
        word entry + INITIATE. -->
@@ -411,12 +448,18 @@
     border: 1px solid var(--amber-edge, #3a2c12);
     border-top: 2px solid var(--amber-edge-bright, #6a5220);
     padding: 0.6rem 0.75rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     font-family: var(--amber-font, ui-monospace), monospace;
     font-size: 1rem;
     color: var(--amber-fg-dim, #8a6a2c);
   }
+  .lk-scroll { flex: 0 1 auto; min-height: 4rem; overflow-y: auto; }
+  .lk-head, .divider, .unredact-section { flex: 0 0 auto; }
   .lk-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: 0.6rem;
     margin-bottom: 0.5rem;

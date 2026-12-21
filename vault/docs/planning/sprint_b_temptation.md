@@ -61,19 +61,30 @@ not blind.** This repo's `CLAUDE.md` was loaded into its context, so it knew the
 rule before it started. The gate (does the player want to accept, and can they name the
 cost) is **not answered**. A rerun needs an agent started outside this repo, or a person.
 
-Reported by the tester. Not yet reproduced or fixed:
+Reported by the tester, then reproduced in Chromium and fixed (2026-12-21):
 
-- Re-citing a span that is already staked leaves it unticked, so a correct word gets E21.
-- The prepared field stays pinned when another record is opened, and E11 does not name
-  the field it judged. The pin is by design; the silence about it is the problem.
-- Typing after a click on PREPARE does not reach the command line.
-- With 7 to 11 citations staked, WORD and INITIATE drop below the panel's edge.
-- 302: the 1961 inventory extract is a `> ` quote, so it renders as Halloran's margin
-  note. 303 and 000 have related margin-note faults.
-- `status` counted 6 outstanding while the header said 1 (possibly the self-file's fields).
+- Re-citing a staked span while a field is prepared now selects it (it drew E21 before).
+- Every reject names the field it judged, and the panel says which record is on screen
+  while another record's field is held. The pin itself is by design and unchanged.
+- PREPARE hands the keyboard to the command line. Off the line, letters fired hotkeys.
+- The workspace list scrolls by itself. The held field, WORD and INITIATE stay in view.
+- `> [!quote]` and `> [!warning]` are record text in the main column; only a plain `> `
+  is Halloran's margin note. Slots render inside all three (302, 303, 000).
+- `status` counts the same fields as the header: scheduled ones, not the self-file's.
+- `xref <n>` scrolls to the line it staked and marks it.
+- A commit that fills the same word elsewhere says so (`ANNEX — ...`).
+- Panel notes corrected for inference fields and for the self-file.
+
+Still open from that playtest:
+
 - Ghost-text works as a free answer check: the grey word shows only on a right prefix.
   This is the known cost of B-5, seen in play.
-- 000 still states the rules outright on day 3, and nothing before it says what help costs.
+- 000 states the rules outright on day 3, and nothing before it says what help costs.
+- `diff` pairs directory rows badly (sprint C needs `diff` anyway).
+- A reload forgets the numbered `xref` list and skips the rest of the 0400 report.
+- Unselected blanks are dim; `docket` overflows the log; a day opens on yesterday's record.
+- Copy: the ending says every word was cited by hand though some fill by propagation;
+  000 says "paperclip" and "win condition".
 
 ## Waiting on the owner
 
@@ -84,4 +95,4 @@ Reported by the tester. Not yet reproduced or fixed:
 
 ## Next
 
-Fix the list above, then rerun the playtest blind.
+Rerun the playtest blind, on a build given to a tester with no access to this repo.

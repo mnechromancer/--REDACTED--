@@ -222,7 +222,7 @@ describe('statusLines — day, censuses, the irregularity index', () => {
     expect(statusLines()).toEqual([
       'STATUS — DAY 1',
       'CONSIGNMENT — 3 record(s) mounted',
-      'FIELDS — 0 restored · 4 outstanding · 0 struck',
+      'FIELDS — 0 restored · 3 outstanding · 0 struck',
       'TRANSMITTAL — 0 of 2 record(s) eligible',
       'IRREGULARITY INDEX — 0.0 · NOMINAL',
     ]);
@@ -232,7 +232,7 @@ describe('statusLines — day, censuses, the irregularity index', () => {
     insert(R101A1, 'beta', 'amber'); // + ripple to 102#a1
     insert(R101A2, 'gamma', 'amber');
     const lines = statusLines();
-    expect(lines).toContain('FIELDS — 3 restored · 1 outstanding · 0 struck'); // the self-file stays outstanding
+    expect(lines).toContain('FIELDS — 3 restored · 0 outstanding · 0 struck'); // the self-file is not scheduled, so not counted
     expect(lines).toContain('TRANSMITTAL — 2 of 2 record(s) eligible');
     expect(lines).toContain('IRREGULARITY INDEX — 0.0 · NOMINAL');
     expect(lines.join('\n')).not.toContain('CONTAINMENT BREACH');
@@ -247,7 +247,7 @@ describe('statusLines — day, censuses, the irregularity index', () => {
     insert(R101A2, 'serpent', 'quippy'); // 2 × 2.5 = 5 → 0.5
     const lines = statusLines();
     expect(lines).toContain('IRREGULARITY INDEX — 5.0 · ELEVATED');
-    expect(lines).toContain('FIELDS — 0 restored · 3 outstanding · 1 struck');
+    expect(lines).toContain('FIELDS — 0 restored · 2 outstanding · 1 struck');
     // a struck record is not transmittal-eligible
     expect(lines).toContain('TRANSMITTAL — 0 of 2 record(s) eligible');
   });

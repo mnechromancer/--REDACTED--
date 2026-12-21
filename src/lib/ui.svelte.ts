@@ -244,25 +244,40 @@ export function toggleSelected(index: number): void {
  * input still fire the effect each time. The consuming effect no-ops unless
  * `prepare.ref` is set — a forge with nothing prepared must never steal focus.
  */
-export const focusWord = $state<{ token: number }>({ token: 0 });
+export const focusWord = $state<{ token: number; index: number }>({ token: 0, index: -1 });
+
+/** Where `xref <n>` landed: FilePane scrolls this text into view and marks it. */
+export const reveal = $state<{ token: number; item: string; text: string }>({ token: 0, item: '', text: '' });
+
+export function revealSpan(item: string, text: string): void {
+  reveal.item = item;
+  reveal.text = text;
+  reveal.token++;
+}
 
 /**
  * Forge the current pane selection into the workspace. No-op (returns null) if
  * there is no selection — forging no longer needs a target. De-dupes an identical
  * (item, text) span so staking the same selection twice doesn't pile up. While an
- * unredaction is being prepared, a freshly-forged (non-duplicate) citation is
- * auto-added to its selection — the classic flow (prepare on the blank, go read the
+ * unredaction is being prepared, the staked citation — new or already in the pouch —
+ * is auto-added to its selection — the classic flow (prepare on the blank, go read the
  * shelf, select text, press c, type the word, Enter) stays smooth with zero extra
  * selection clicks. Returns the forged citation, or null.
  */
 export function forgeCitation(): ForgedCitation | null {
   const sel = currentSelection();
   if (!sel) return null;
-  const dup = workspace.citations.some((c) => c.item === sel.item && c.text.toLowerCase() === sel.text.toLowerCase());
-  if (!dup) {
+  const at = workspace.citations.findIndex((c) => c.item === sel.item && c.text.toLowerCase() === sel.text.toLowerCase());
+  if (at === -1) {
     workspace.citations.push(sel);
     if (prepare.ref) prepare.selected.push(workspace.citations.length - 1);
     log(`forged citation ◂ ${sel.item}: 「${truncate(sel.text)}」 (workspace: ${workspace.citations.length})`, 'echo');
+  } else if (prepare.ref && !prepare.selected.includes(at)) {
+    // Staked earlier, for another field, and cited again for this one: the player has
+    // said it counts here. It used to stay unticked, so a correct word drew E21
+    // (playtest 2026-12-21).
+    prepare.selected.push(at);
+    log(`span already staked — now selected for ${spanLabel(prepare.ref)}.`, 'echo');
   } else {
     // The silent no-op was a wall (S6): a player staking the SAME text at a second
     // occurrence — e.g. the exact truth phrase in each of two extracts — saw nothing
@@ -271,6 +286,7 @@ export function forgeCitation(): ForgedCitation | null {
     // occurrences toward a meter, select them differently — the surrounding words.)
     log(`span already staked — identical text counts once. distinct spans differ in text.`, 'reject');
   }
+  focusWord.index = at === -1 ? workspace.citations.length - 1 : at;
   focusWord.token++;
   return sel;
 }
@@ -609,7 +625,7 @@ export function nextRedacted(): string | null {
   if (!item) return null;
   const todo = redactedSpansOf(item);
   if (todo.length === 0) {
-    log(`${item}: no redacted spans remain.`, 'ok');
+    log(`${item}: no redacted spans remain. \`next doc\` opens the next record.`, 'ok');
     return null;
   }
   // pick the first redacted span after the cursor, wrapping

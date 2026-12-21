@@ -259,6 +259,18 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     expect(workspace.citations.length).toBe(1);
   });
 
+  it('citing an already staked span while preparing selects it for that field', () => {
+    captureSelection('SCP-41B-003', 'a gamma reading');
+    forgeCitation();
+    beginPrepare(makeRef('SCP-41B-001', 'a1'));
+    expect(prepare.selected).toEqual([]);
+    forgeCitation();
+    expect(workspace.citations).toHaveLength(1);
+    expect(prepare.selected).toEqual([0]);
+    forgeCitation(); // a third time neither doubles it nor drops it
+    expect(prepare.selected).toEqual([0]);
+  });
+
   it('a duplicate forge is ANNOUNCED, not silent — the dedup rule taught where it bites (S6)', () => {
     // The case the rule matters for: identical TEXT at two different occurrences
     // (e.g. the exact truth phrase in each of two extracts) is one span to AMBER.

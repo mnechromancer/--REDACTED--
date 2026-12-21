@@ -7,7 +7,7 @@
   // AmberLookup, summoned by the terminal, not embedded per-slot.
   import type { ScpFile } from '../lib/corpus.ts';
   import { isReachable, makeRef, overlay, readableBody, classLabel } from '../lib/game.svelte.ts';
-  import { openFile, log, captureSelection, xrefLinksOf } from '../lib/ui.svelte.ts';
+  import { openFile, log, captureSelection, xrefLinksOf, reveal } from '../lib/ui.svelte.ts';
   import { parseBody } from '../lib/parseBody.ts';
   import { bodyBlocks, type Inline } from '../lib/bodyBlocks.ts';
   import type { InlineRun } from '../lib/inlineMarkdown.ts';
@@ -33,6 +33,47 @@
     if (!bodyEl.contains(range.commonAncestorContainer)) return;
     captureSelection(file.item, sel.toString());
   }
+
+  // `xref <n>` opens a record AT the line it staked (playtest 2026-12-21: the log said
+  // "on screen" while the line sat below the fold). Finds the staked text in the
+  // rendered prose, scrolls it into view and marks it until another record opens.
+  $effect(() => {
+    const { token, item, text } = reveal;
+    const el = bodyEl;
+    const marks = typeof CSS !== 'undefined' && 'highlights' in CSS ? CSS.highlights : null;
+    marks?.delete('cited');
+    if (!token || !el || item !== file.item) return;
+    const nodes: Text[] = [];
+    let all = '';
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const n = walk.currentNode as Text;
+      if (n.parentElement?.closest('.link-no')) continue; // not record text
+      nodes.push(n);
+      all += n.data;
+    }
+    const want = text.replace(/^(-|\d+\.)\s+/, ''); // the pane draws a list marker of its own
+    const from = all.indexOf(want);
+    if (from === -1) return;
+    const range = document.createRange();
+    let at = 0;
+    for (const n of nodes) {
+      const end = at + n.data.length;
+      if (from >= at && from < end) range.setStart(n, from - at);
+      if (from + want.length > at && from + want.length <= end) {
+        range.setEnd(n, from + want.length - at);
+        break;
+      }
+      at = end;
+    }
+    const pane = el.closest('.file-region');
+    if (pane) {
+      const r = range.getBoundingClientRect();
+      const p = pane.getBoundingClientRect();
+      if (r.top < p.top || r.bottom > p.bottom) pane.scrollTop += r.top - p.top - p.height / 3;
+    }
+    marks?.set('cited', new Highlight(range));
+  });
 
   // A wikilink is the traversal verb: clicking a cross-reference opens that record
   // (if it's reachable in the citation graph). This is "follow the link, find the
@@ -139,7 +180,8 @@
     </div>
   {:else}
     <!-- Two columns: the record body, and a margin gutter where the post's marginalia
-         render (a `> ` blockquote in the source). Margin notes sit in the gutter in
+         render (a `> ` blockquote in the source; a `> [!type]` callout is the record's own
+         text and stays in the main column). Margin notes sit in the gutter in
          document flow order, not inline (the Phase-2 visual miss, now fixed). -->
     {#snippet styled(runs: InlineRun[])}{#each runs as r, k (k)}{#if r.bold && r.italic}<strong><em>{r.text}</em></strong>{:else if r.bold}<strong>{r.text}</strong>{:else if r.italic}<em>{r.text}</em>{:else}{r.text}{/if}{/each}{/snippet}
     {#snippet inline(inlines: Inline[])}{#each inlines as inl, j (j)}{#if inl.kind === 'anchor'}<SlotSpan
@@ -160,7 +202,12 @@
         {:else if block.kind === 'object-class'}
           <p class="object-class col-main">{@render styled(block.runs)}</p>
         {:else if block.kind === 'margin'}
-          <aside class="margin-note col-gutter" style="grid-row: span {noteSpan.get(i) ?? 1}" aria-label="archivist margin note">{@render styled(block.runs)}</aside>
+          <aside class="margin-note col-gutter" style="grid-row: span {noteSpan.get(i) ?? 1}" aria-label="archivist margin note">{@render inline(block.inlines)}</aside>
+        {:else if block.kind === 'callout'}
+          <div class="col-main callout" class:notice={block.callout !== 'quote'}>
+            {#if block.title.length}<strong class="callout-title">{@render styled(block.title)}</strong>{/if}
+            {@render inline(block.inlines)}
+          </div>
         {:else if block.kind === 'item'}
           <p class="col-main item"><span class="item-marker">{block.marker === '-' ? '–' : block.marker}</span>{' '}<span class="item-text">{@render inline(block.inlines)}</span></p>
         {:else}
@@ -280,6 +327,17 @@
   .body p.item + :not(.item) { margin-top: 0.65rem; }
   .body em { font-style: italic; }
   .body p.object-class { color: var(--amber-fg-dim); font-size: 1rem; margin-bottom: 0.9rem; }
+
+  /* The record's own text, set off: a quoted extract, or an official notice (boxed). */
+  .callout {
+    margin: 0.2rem 0 0.9rem;
+    padding: 0.1rem 0 0.1rem 1.1rem;
+    border-left: 3px double var(--amber-edge-bright);
+  }
+  .callout.notice { padding: 0.55rem 0.9rem; border: 1px solid var(--amber-edge-bright); }
+  .callout-title { display: block; margin-bottom: 0.3rem; }
+  /* The span `xref <n>` just staked, marked where it stands (CSS highlight, no DOM edit). */
+  :global(::highlight(cited)) { background-color: var(--amber-edge-bright, #6a5220); color: #ffd27a; }
 
   /* Marginalia: a note in the post's hand, set in the right margin beside the passage
      it annotates. Read horizontally (rotation read as clunky); marked off as a hand

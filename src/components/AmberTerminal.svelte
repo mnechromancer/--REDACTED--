@@ -29,6 +29,7 @@
     forgeTarget,
     currentSelection,
     captureSelection,
+    revealSpan,
     xrefLinksOf,
     endShift,
     prepare,
@@ -105,14 +106,15 @@
     cmdEl?.focus();
   });
   // …and takes it back when a pane that borrowed it closes: the WORD box after a
-  // commit or a cancel, the overlay after a dismissal. Without this the line the
+  // commit or a cancel, the PREPARE button (the next act is a search, and typed off the
+  // line its letters fire the single-key hotkeys — playtest 2026-12-21), the overlay after a dismissal. Without this the line the
   // player types next lands on nothing again.
   let hadPrepare = false;
   let lastMode = ui.mode;
   $effect(() => {
     const preparing = !!prepare.ref;
     const mode = ui.mode;
-    if ((hadPrepare && !preparing && mode === 'amber') || (lastMode !== 'amber' && mode === 'amber')) cmdEl?.focus();
+    if ((hadPrepare !== preparing && mode === 'amber') || (lastMode !== 'amber' && mode === 'amber')) cmdEl?.focus();
     hadPrepare = preparing;
     lastMode = mode;
   });
@@ -179,6 +181,7 @@
       }
       captureSelection(hit.item, hit.snippet); // exact rendered prose (P3-9) — forgeable as-is
       forgeCitation(); // dedups; auto-selects toward a prepared field
+      revealSpan(hit.item, hit.snippet);
       log(`XREF [${idx + 1}] — ${hit.item}:${hit.line} on screen, span staked.`, 'system');
       return;
     }
@@ -998,6 +1001,10 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    /* A column, so the panel inside can shrink to fit and scroll its own evidence list
+       while the target field and the commit controls stay put. */
+    display: flex;
+    flex-direction: column;
   }
 
   .actions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.3rem; }

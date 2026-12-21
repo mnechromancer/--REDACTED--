@@ -101,6 +101,38 @@ describe('bodyBlocks — list lines', () => {
   });
 });
 
+describe('bodyBlocks — margin notes and callouts', () => {
+  it('a callout is record text in the main column, whole, with its slot inside', () => {
+    const blocks = blocksOf('Quoted here:\n\n> [!quote]\n> \"assigned to ⟦a1⟧ and\n> counted; it stands.\"\n\n**FINDING:** none.');
+    expect(blocks.map((b) => b.kind)).toEqual(['para', 'callout', 'para']);
+    const b = blocks[1];
+    if (b.kind !== 'callout') throw new Error('expected a callout');
+    expect(b.callout).toBe('quote');
+    expect(b.title).toEqual([]);
+    expect(textOf(b.inlines)).toBe('"assigned to ▮ and counted; it stands."');
+  });
+
+  it('a callout keeps its title apart from its text', () => {
+    const [b] = blocksOf('> [!warning] Read this.\n> Do **not**\n> complete it.');
+    if (b.kind !== 'callout') throw new Error('expected a callout');
+    expect(b.title.map((r) => r.text).join('')).toBe('Read this.');
+    expect(textOf(b.inlines)).toBe('Do not complete it.');
+  });
+
+  it('a margin note keeps a slot that opens it', () => {
+    const blocks = blocksOf('i can read the bar.\n\n> ⟦a3⟧ boxes moved up two   — r.h.');
+    expect(blocks.map((b) => b.kind)).toEqual(['para', 'margin']);
+    const b = blocks[1];
+    if (b.kind === 'margin') expect(textOf(b.inlines)).toBe('▮ boxes moved up two   — r.h.');
+  });
+
+  it('wrapped margin lines join, and prose after the note is prose', () => {
+    const blocks = blocksOf('> one\n> two\nafter.');
+    expect(blocks.map((b) => b.kind)).toEqual(['margin', 'para']);
+    if (blocks[0].kind === 'margin') expect(textOf(blocks[0].inlines)).toBe('one two');
+  });
+});
+
 describe('plainText — what the concordance and diff read', () => {
   it('drops header marks, bold and italic, keeping the line count', () => {
     const src = '# Title\n\n## Euclid\n\n**Euclid** — *held* under review.\n> a margin note';

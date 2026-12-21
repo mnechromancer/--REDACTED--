@@ -80,7 +80,9 @@ loudly** on any violation.
 - `⟦id⟧` at each slot; `[[SCP-41B-###]]` per cross-reference; a `> ` blockquote renders as
   a **margin note** in the gutter (Halloran's marginalia). A margin note lands beside
   wherever it sits in the source flow — to place one beside a paragraph, put the `> ` line
-  directly after that paragraph.
+  directly after that paragraph. Anything else set off with `> ` must say so, or it is
+  signed as Halloran's: open it with `> [!quote]` for an extract, or `> [!warning] Title`
+  for an official notice. Those stay in the main column. Slots and links work in all three.
 
 ## 2. The winnability spine (the one discipline that must hold)
 

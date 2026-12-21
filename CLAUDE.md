@@ -34,7 +34,7 @@ IndexedDB (`idb`) + localStorage. **Already scaffolded and built** — pipeline,
 forged-citation engine (citation workspace + pinned PREPARE/INITIATE unredaction),
 propagation, exposure/lures/taint, breaches, endings, 80s AMBER register, the Phase-3
 OS surface (concordance/diff/man/ls/status/log/verify), save/resume
-(`persist.svelte.ts`, localStorage); 346 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
+(`persist.svelte.ts`, localStorage); 351 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
 `npm run test`. Do **not** re-scaffold. Deploys to GitHub Pages on push to `main`
 (`.github/workflows/deploy.yml` — rebuilds corpus, tests gate the publish). Obsidian
 authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).
@@ -70,7 +70,7 @@ value once filled). Designations: shelf `REF-##` at Site-81C; inbound `SCP-41B-#
 hundred-blocks by day (day 1 = 101–104). A slot's own file must never hold its truth in
 the clear (the pane header renders `object_class` — a class-word puzzle uses `"withheld"`).
 Reachability = the day gate: every mounted file is openable; xrefs are
-navigation. Body: one `⟦id⟧` per anchor; `> ` blockquote = margin note. Build
+navigation. Body: one `⟦id⟧` per anchor; `> ` blockquote = margin note, `> [!quote]`/`> [!warning]` = record text. Build
 (`scripts/build-corpus.ts`) fails loudly on every rule above.
 
 ## Layout
@@ -101,7 +101,7 @@ command recall + Tab completion, `docket`, citation slips (`log <field>`, the en
 manifest), notes shown on their record, the 04:00 report.
 **Built, gate open: sprint B — temptation** (`planning/sprint_b_temptation.md`; most of
 Phase 5): notes back, ghost-text, summarize, the ending's readback, the 1968 reply. Its
-playtest was not blind; the open findings are listed there. Batch fill is unbuilt. Then
+playtest was not blind; its bugs are fixed, the rest is listed there. Batch fill is unbuilt. Then
 Phase 6 the `map` graph; Phase 7 reference corruption. Each phase ends
 playable.
 

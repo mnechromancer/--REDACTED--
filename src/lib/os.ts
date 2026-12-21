@@ -131,10 +131,9 @@ function irregularityBand(): 'NOMINAL' | 'MINOR' | 'ELEVATED' | 'SEVERE' {
 
 /**
  * `status` — day, mount census, field census, transmittal-eligible count, and the
- * irregularity index. The field census covers EVERY mounted inbound record (the
- * self-file included — it is a record on the desk and AMBER reports it honestly);
- * the transmittal-eligible count excludes the self-file, matching `verify`'s QC
- * exclusion (P3-7: QC must not demand a record the win doesn't count). Eligibility
+ * irregularity index. The field census and the eligible count both exclude the
+ * self-file, matching the header tally and `verify`'s QC exclusion (the census used to
+ * include it and read 6 outstanding against the header's 1 — playtest 2026-12-21; P3-7: QC must not demand a record the win doesn't count). Eligibility
  * is compared internally (readsTruth) — no truth word is ever printed.
  */
 export function statusLines(): string[] {
@@ -142,13 +141,13 @@ export function statusLines(): string[] {
   let restored = 0;
   let outstanding = 0;
   let struck = 0;
-  for (const f of records) {
+  const scheduled = records.filter((f) => !f.entity_self);
+  for (const f of scheduled) {
     const c = fieldCensus(f);
     restored += c.restored;
     outstanding += c.outstanding;
     struck += c.struck;
   }
-  const scheduled = records.filter((f) => !f.entity_self);
   const eligible = scheduled.filter(readsTruth).length;
 
   const lines = [
