@@ -48,8 +48,12 @@ operate. Everything here was checked against invariants 3 (AMBER never volunteer
 
 ## Left for the owner
 
-- The Quippy voice read (`quippy.svelte.ts`: struggle, morning and "show me" lines; "One
-  click" in beat five of first contact is now two).
+- ~~The Quippy voice read.~~ Ruled 2026-12-21: **the bright office helper**. Low band is
+  chirpy and eager; the cheer holds through mid and high while the content turns ("we",
+  then "ours"). The struggle, morning, held-word and no-lure mid lines are rewritten to
+  it. Sprint B's offers are written in it. Still the owner's: first-contact beats one to
+  five are in the earlier calm register, and beat five's "One click" is true only on a
+  summon.
 - A-5 above.
 - Not rebuilt on reload: the first-contact beat counter and the day-3 continuity
   greeting's spent flag (panel-local). A reload mid-introduction replays it from beat one.

@@ -193,9 +193,14 @@ export const STRUGGLE_REJECTS = 2;
 
 /** Quippy over a field AMBER keeps refusing, by band. Calm; certain; it has the word. */
 export const QUIPPY_STRUGGLE: Record<Exclude<QuippyBand, 'post-breach'>, string> = {
-  low: "It's turned you away twice on that one. It does that — it would rather be right than finished. I have the word. One click, and you needn't argue with it again.",
-  mid: "Twice now, and over a single field. I wouldn't sit there being refused by a machine that old. Let me set it — we'll be on the next one before it has finished its error code.",
-  high: "It keeps saying no to a word you and I both have. Leave it be. I'll put it the way ours reads, and the old machine can keep its objections.",
+  // Voice ruling 2026-12-21 (owner): the bright office helper. Low is chirpy and
+  // eager, an assistant delighted to be of use; the brightness holds through mid and
+  // high while what it SAYS turns ("we", then "ours") — the cheer is the mask, and the
+  // bands take it off. It never claims "one click" here: on an uninvited entrance the
+  // word is held back, so it is a look and then a fill.
+  low: "Twice! It does love saying no. I've got that one, by the way. Want a peek?",
+  mid: "Twice, and over one little field! Honestly, I wouldn't stand for it. Let me pop it in — we'll be on the next one before it's finished its error code.",
+  high: "Still saying no — to a word you and I both have! Never mind it. I'll put it the way ours reads, and the old machine can keep its objections.",
 };
 
 /**
@@ -206,7 +211,7 @@ export const QUIPPY_STRUGGLE: Record<Exclude<QuippyBand, 'post-breach'>, string>
  */
 export function quippyGreeting(band: QuippyBand, hasLure: boolean): string {
   if (band === 'mid' && !hasLure) {
-    return "I tidied the order while you were reading. We'll get through this faster together, I think.";
+    return "I tidied the order while you were reading — hope that's all right! We'll get through this faster together, I think.";
   }
   return QUIPPY_GREETING[band];
 }
@@ -242,8 +247,8 @@ export function quippyMorningDue(): boolean {
 export function quippyMorningLine(): string {
   const kept = rememberedCommit();
   if (!kept) {
-    return "Good morning. The old machine has lost yesterday — your notes, your place, the lot. I haven't lost a thing.";
+    return "Good morning! The old machine's lost yesterday — your notes, your place, the lot. Not me, though! I haven't lost a thing.";
   }
   const where = kept.item.replace(/^SCP-41B-/, '');
-  return `Good morning. “${kept.value}” — you put that in ${where} yesterday, by hand; I watched you find it. The old machine has no idea you were ever here. I do.`;
+  return `Good morning! “${kept.value}” — that was yours, in ${where}, yesterday, all by hand. I watched you find it! The old machine has no idea you were ever here. I remember everything.`;
 }
