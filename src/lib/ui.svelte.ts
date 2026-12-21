@@ -19,6 +19,7 @@ import {
   visibleAnchorIds,
   sectionsUnsealedOn,
   endState,
+  type EndState,
 } from './game.svelte.ts';
 import type { ForgedCitation } from './corpus.ts';
 import { parseBody } from './parseBody.ts';
@@ -529,14 +530,26 @@ export function amberProgress(): AmberProgress {
 // survives is run state: the overlay (transmitted commits — and Quippy's fills,
 // which is a tell), exposure, breaches, taint, and quippyMet.
 
+/** Every scheduled field reads its truth — the board is finished, whoever finished it. */
+export function consignmentComplete(e: EndState = endState()): boolean {
+  return e.total > 0 && e.restored === e.total && e.contradictions === 0;
+}
+
 /** End the shift: run the 16:00 erasure, advance to the next 04:00, announce. */
 export function endShift(): void {
   // A complete, untainted consignment goes out and the run closes here — the true
   // ending is the last transmittal, not the last keystroke (session.transmitted).
   // Nothing is erased and no day mounts: there is no further consignment to receive.
+  // A complete board that was EVER assisted closes here too. It used to have no
+  // ending at all — neither the true one (the taint is permanent) nor a breach
+  // (exposure can sit under the line), so a finished run simply kept mounting empty
+  // days. "Every other outcome is a breach" (bible §5): a whole record is what the
+  // entity was waiting on, and this one went out with its hand in it. AMBER's line
+  // is the same either way — it has no record of the difference; EndState does.
   const final = endState();
-  if (final.outcome === 'loop-broken') {
-    log(`16:00 — TRANSMITTAL. ${final.restored} of ${final.total} fields on file, each on a citation. consignment closed.`, 'ok');
+  if (final.outcome === 'loop-broken' || consignmentComplete(final)) {
+    const cited = final.outcome === 'loop-broken' ? ', each on a citation' : '';
+    log(`16:00 — TRANSMITTAL. ${final.restored} of ${final.total} fields on file${cited}. consignment closed.`, 'ok');
     session.transmitted = true;
     return;
   }

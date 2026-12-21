@@ -14,12 +14,18 @@
   // The true ending waits for the transmittal: a complete board is not the end of
   // the shift until the player closes it (`end` — ui.endShift sets the flag). A
   // breach is board state and shows the moment it is true.
-  const showing = $derived(e.outcome === 'breach' || (e.outcome === 'loop-broken' && session.transmitted));
+  // A complete board that was ever assisted also ends at the transmittal, as a
+  // breach (bible §5 — every other outcome is one). It is told differently from the
+  // exposure breach: nothing went soft; the record went out whole, which is worse.
+  const assistedClose = $derived(e.outcome === 'playing' && session.transmitted);
+  const showing = $derived(
+    e.outcome === 'breach' || assistedClose || (e.outcome === 'loop-broken' && session.transmitted),
+  );
 </script>
 
 {#if showing}
-  <div class="end-overlay" class:breach={e.outcome === 'breach'}>
-    <div class="end-card" class:breach={e.outcome === 'breach'}>
+  <div class="end-overlay" class:breach={e.outcome !== 'loop-broken'}>
+    <div class="end-card" class:breach={e.outcome !== 'loop-broken'}>
       {#if e.outcome === 'loop-broken'}
         <div class="stamp broken">THE LOOP BREAKS</div>
         <p class="line">
@@ -31,6 +37,17 @@
           Quippy got no help from you. Starved of the hand it needed, it cannot finish
           its re-shelving. The terminal goes quiet. You read the record without letting
           anything read it for you — and that is the only way out.
+        </p>
+      {:else if assistedClose}
+        <div class="stamp breached">CONTAINMENT BREACH</div>
+        <p class="line">
+          The record went out whole. {e.quippyAssists} field{e.quippyAssists === 1 ? '' : 's'} of it
+          {e.quippyAssists === 1 ? 'was' : 'were'} filled the easy way, and a whole record is
+          what the entity was waiting on. It needed a hand to finish the filing. It had yours.
+        </p>
+        <p class="sub">
+          It was always the helpful one. Every click you gave it was a click it spent.
+          The site does not log what happens next.
         </p>
       {:else}
         <div class="stamp breached">CONTAINMENT BREACH</div>

@@ -26,6 +26,7 @@ import {
   spansOf,
   xrefLinksOf,
   endShift,
+  consignmentComplete,
   noteRefusal,
   clearRefusals,
   noteHonestCommit,
@@ -303,6 +304,22 @@ describe('the true ending waits for the transmittal', () => {
     expect(session.transmitted).toBe(true);
     expect(session.day).toBe(day);
     expect(terminal.lines.some((l) => l.text.includes('TRANSMITTAL'))).toBe(true);
+  });
+
+  it('a complete board that was ever assisted also closes at `end` — as a breach, not a new day', () => {
+    const files = Object.values(corpus).filter((f) => !f.entity_self);
+    const first = makeRef(files[0].item, files[0].anchors[0].id);
+    insert(first, files[0].anchors[0].truth, 'quippy'); // the one assist
+    for (const f of files) for (const a of f.anchors) insert(makeRef(f.item, a.id), a.truth, 'amber');
+    const e = endState();
+    expect(e.outcome).toBe('playing'); // re-cited, under the line — but tainted for good
+    expect(e.quippyAssists).toBeGreaterThan(0);
+    expect(consignmentComplete(e)).toBe(true);
+    const day = session.day;
+    endShift();
+    expect(session.transmitted).toBe(true);
+    expect(session.day).toBe(day);
+    expect(endState().outcome).not.toBe('loop-broken');
   });
 
   it('an incomplete board turns over as before', () => {

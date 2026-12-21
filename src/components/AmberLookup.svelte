@@ -44,6 +44,7 @@
     noteHonestCommit,
     noteRefusal,
     clearRefusals,
+    consignmentComplete,
     focusWord,
     openFile,
   } from '../lib/ui.svelte.ts';
@@ -161,6 +162,9 @@
       const done = endState();
       if (done.outcome === 'loop-broken') {
         log(`QC — ${done.restored} of ${done.total} scheduled fields restored, each on a citation. \`end\` transmits the consignment.`, 'ok');
+      } else if (done.outcome === 'playing' && consignmentComplete(done)) {
+        // Complete, but not by citation alone. AMBER reports the count it can see.
+        log(`QC — ${done.restored} of ${done.total} scheduled fields restored. \`end\` transmits the consignment.`, 'ok');
       }
       // Quippy's uninvited first contact rides the player's FIRST honest commit
       // (decision v3-C) — it watches the verb land, then makes its case.

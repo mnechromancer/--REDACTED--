@@ -602,6 +602,8 @@ Every truth word must be original (not a canon SCP resolution). Every entry you 
 - every frontmatter xref mirrored as a [[wikilink]] in the body
 - no ⟦anchor_id⟧ token appears more than once
 - lure differs from truth (if present)
+- optional \`sealed: { "<## section title>": <day> }\` withholds a section (it renders as bars) until that day's mount; keys must match a "## " heading exactly
+- a record whose class is the puzzle uses object_class: "withheld" plus \`class_anchor: "<anchor id>"\` so the header shows the class once that field is restored
 - body contains zero instructions on how to cite (method belongs to AMBER, not the record)
 
 ${context}`;
@@ -667,6 +669,8 @@ Report every issue in [rule-name]: description format (matching the build's erro
 5. [concept-registry] — every concept key is in the registry
 6. [winnability-chain] — entry is reachable from SCP-41B-001 via the declared xref chain
 7. [entity-self] — only one file across the corpus may have entity_self: true
+8. [sealed-section] — every key of \`sealed\` (if present) is the exact text of a "## " heading in the body, and every value is a positive integer day; no teaching anchor elsewhere cites a word that stands only inside a section still sealed on that anchor's day
+9. [class-anchor] — \`class_anchor\` (if present) names a declared anchor id, and that anchor's field is the record's class line; use it with object_class: "withheld"
 
 Authoring discipline (flag but don't error):
 - Body narrates how to cite (companion principle violation)

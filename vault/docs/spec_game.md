@@ -180,7 +180,9 @@ self-file is excluded from the restoration target — Quippy is the entity you s
 the puzzle you solve. Every other outcome is a breach ending, authored, recovery-first.
 The true ending shows at the **transmittal**, not on the last commit: a complete honest
 board prints a QC line and the player closes the shift with `end` (2026-12). A breach is
-board state and shows the moment it is true.
+board state and shows the moment it is true. A complete board that was ever assisted
+also closes at `end`, as a breach told its own way (the record went out whole, with the
+entity's hand in it) — it used to have no ending at all.
 
 ## 5. The two tools
 
