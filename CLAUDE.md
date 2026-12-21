@@ -99,8 +99,9 @@ fixes (sealed self-file, Quippy's uninvited returns, the ending at `end`), and
 **sprint A — the floor** (`planning/sprint_a_floor.md`): save/resume across a reload,
 command recall + Tab completion, `docket`, citation slips (`log <field>`, the ending's
 manifest), notes shown on their record, the 04:00 report.
-**Next: Phase 5** — Quippy's widening (ghost-text, summarize, batch fill, wipe-memory),
-re-aimed by the next-phase plan (sprint B: it offers what the player is missing). Then
+**Built, gate open: sprint B — temptation** (`planning/sprint_b_temptation.md`; most of
+Phase 5): notes back, ghost-text, summarize, the ending's readback, the 1968 reply. Its
+playtest was not blind; the open findings are listed there. Batch fill is unbuilt. Then
 Phase 6 the `map` graph; Phase 7 reference corruption. Each phase ends
 playable.
 

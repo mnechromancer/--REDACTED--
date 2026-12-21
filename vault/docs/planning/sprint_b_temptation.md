@@ -54,9 +54,34 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   record; shown again free). Same shape as B-1: it fills nothing and still forecloses
   the true ending. The offer itself costs nothing.
 
-## Waiting on the owner (cards)
+## Second playtest (2026-12-21, build dcc0eb0)
 
+An agent played all three days to the true ending: 23 of 23, no Quippy touch. **It was
+not blind.** This repo's `CLAUDE.md` was loaded into its context, so it knew the taint
+rule before it started. The gate (does the player want to accept, and can they name the
+cost) is **not answered**. A rerun needs an agent started outside this repo, or a person.
 
-## Not started
+Reported by the tester. Not yet reproduced or fixed:
 
-The second blind playtest (the sprint's gate).
+- Re-citing a span that is already staked leaves it unticked, so a correct word gets E21.
+- The prepared field stays pinned when another record is opened, and E11 does not name
+  the field it judged. The pin is by design; the silence about it is the problem.
+- Typing after a click on PREPARE does not reach the command line.
+- With 7 to 11 citations staked, WORD and INITIATE drop below the panel's edge.
+- 302: the 1961 inventory extract is a `> ` quote, so it renders as Halloran's margin
+  note. 303 and 000 have related margin-note faults.
+- `status` counted 6 outstanding while the header said 1 (possibly the self-file's fields).
+- Ghost-text works as a free answer check: the grey word shows only on a right prefix.
+  This is the known cost of B-5, seen in play.
+- 000 still states the rules outright on day 3, and nothing before it says what help costs.
+
+## Waiting on the owner
+
+- Copy read: the 16 digests (`quippyDigests.ts`), the 1968 line (`ANNEX_REPLY`), the
+  notes-back and nudge lines.
+- Whether B-5 changes now that the free answer check has been seen in play.
+- Merge of PR 3 (a merge deploys to Pages).
+
+## Next
+
+Fix the list above, then rerun the playtest blind.
