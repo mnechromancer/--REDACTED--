@@ -69,6 +69,7 @@
 </script>
 
 <span
+  data-ref={ref}
   class="slot {slot.state}"
   class:quippy-tainted={quippyTainted}
   class:active
@@ -174,6 +175,8 @@
       rgba(0, 0, 0, 0.55) 4px
     );
     border-radius: 0;
+    /* The edge of the ink: black on black was missed, worst inside bold (playtest 2026-12-21). */
+    box-shadow: inset 0 0 0 1px var(--slot-redacted-edge);
     user-select: none;
   }
 

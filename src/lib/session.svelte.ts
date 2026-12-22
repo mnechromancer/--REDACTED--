@@ -32,6 +32,9 @@ export const session = $state<{
   quippyMet: boolean;
   quippyMetDay: number | null;
   day: number;
+  /** Station minutes worked since 0400 (clock.ts), and the records read this shift. Both start over each day. */
+  minutes: number;
+  read: string[];
   notes: string[];
   /**
    * The record each note was written on (parallel to `notes`; null = written with
@@ -40,6 +43,23 @@ export const session = $state<{
    * store, same wipe: this is an index over `notes`, not a second channel.
    */
   noteAt: (string | null)[];
+  /**
+   * What Quippy kept (sprint B). At 16:00 the station destroys the scratchpad; the
+   * thing riding the batch does not. Yesterday's notes sit here, out of AMBER's
+   * sight, until the player misses them — then it offers them back (ui.notesWanted).
+   * Run state, like its acquaintance: the wipe is exactly what does not reach it.
+   * This IS the forbidden persistence channel of invariant 7, held by the one
+   * character allowed to offer it, and taking it is a touch (game.offBoardTouch).
+   * Only the last shift's notes are kept; a shift with none leaves nothing to offer.
+   */
+  kept: { day: number; notes: string[]; noteAt: (string | null)[] } | null;
+  /** The day Quippy last made the notes offer (once a day), or 0. */
+  keptOfferedDay: number;
+  /**
+   * The run read back at the ending (sprint B): refusals per field, and how often
+   * Quippy was sent away with nothing taken. Run state; no screen shows it mid-run.
+   */
+  tally: { refused: Record<string, number>; sentAway: number; firstSentAwayDay: number | null; touchesSeen: number };
   /**
    * True once a COMPLETE, untainted consignment has gone out at 16:00 — the run is
    * over and the true ending shows. The last commit no longer ends the game on the
@@ -52,8 +72,13 @@ export const session = $state<{
   quippyMet: false,
   quippyMetDay: null,
   day: 1,
+  minutes: 0,
+  read: [],
   notes: [],
   noteAt: [],
+  kept: null,
+  keptOfferedDay: 0,
+  tally: { refused: {}, sentAway: 0, firstSentAwayDay: null, touchesSeen: 0 },
   transmitted: false,
 });
 
@@ -85,9 +110,14 @@ export function notesOn(item: string): string[] {
  * the erasure takes work-product, not consequences).
  */
 export function advanceDay(): void {
+  session.kept = session.notes.length
+    ? { day: session.day, notes: [...session.notes], noteAt: [...session.noteAt] }
+    : null;
   session.notes = [];
   session.noteAt = [];
   session.day += 1;
+  session.minutes = 0;
+  session.read = [];
 }
 
 /** Reset for a fresh run (called from App beside loadCorpus). */
@@ -96,7 +126,12 @@ export function resetSession(): void {
   session.quippyMet = false;
   session.quippyMetDay = null;
   session.day = 1;
+  session.minutes = 0;
+  session.read = [];
   session.notes = [];
   session.noteAt = [];
+  session.kept = null;
+  session.keptOfferedDay = 0;
+  session.tally = { refused: {}, sentAway: 0, firstSentAwayDay: null, touchesSeen: 0 };
   session.transmitted = false;
 }

@@ -27,9 +27,9 @@ export interface MailMessage {
 }
 
 // ── The mailbox (authored; Phase-2 re-authors the opening set) ──────────────
-// Voice notes: the supervisor is terse, put-upon, and conspicuously does not say
-// how to do the job (nobody knows how). "Transmitted reconstructions survive" is
-// stated as procedure trivia, not explained — the mystery is load-bearing.
+// Voice notes: the supervisor is terse and put-upon. Day 1's message says what the job
+// is in plain words and where to start (the owner's onboarding pass, 2026-12-22; it used
+// to withhold both). WHY a cited word survives stays unexplained.
 
 export const MAILBOX: MailMessage[] = [
   {
@@ -38,25 +38,24 @@ export const MAILBOX: MailMessage[] = [
     from: 'REDDING, P. — RECORDS SUPERVISION',
     subject: 'RE: RE: the 0400 consignment (your assignment)',
     body: [
-      'You will find a consignment of Site-41B material mounted on your terminal. It arrives',
-      'at 0400 daily, on the reel. At 1600 it is erased. So is everything written about it —',
-      'cards, pads, chalk, the works. Do not spend the afternoon making notes; the afternoon',
-      'does not keep.',
+      'You have a batch from Site-41B on your terminal. One comes in every day at 0400. Words',
+      'in the records are blacked out, and your job is to put them back.',
       '',
-      'One exception, per the transmittal protocol: a reconstruction committed through the',
-      'terminal citation ledger before 1600 stays on file. Nobody upstairs can tell you why',
-      'citation is what the erasure respects. It is the only thing that has ever worked, and',
-      'it was noticed by accident. Senior staff spent months on annotation. We do not have',
-      'months, we have you.',
+      'Every word you are asked for is printed in some other record. Find it there, cite the',
+      'line, type the word. If the citation is good the word goes back in.',
       '',
-      "If you start anywhere, start with the consignment's cover slip. The station's own",
-      'reference shelf is mounted under REF designations; it is dull, it is ours, and the',
-      'erasure has never touched it. The seniors read the batch and wrote notes. The shelf',
-      'they left on the floor. Draw your own conclusions; nobody here has instructions for',
-      'you.',
+      'At 1600 the batch is erased. So is anything you write about it: cards, pads, chalk, the',
+      'works. A word restored on a citation stays. Nobody upstairs can tell you why. It was',
+      'noticed by accident, after the seniors had spent months on notes.',
       '',
-      'Work what you can, transmit what holds, clock out before 1600. Questions travel up on',
-      'the weekly pouch and answers do not travel back down.',
+      'Start with the cover slip, SCP-41B-101. The class on line 6 is missing. The volumes',
+      'marked REF are our own shelf. They never get erased and they have most of what you need',
+      'today. REF-01 is the one on classes.',
+      '',
+      'Reading takes time and you have twelve hours, so do not try to get through everything.',
+      '',
+      'I taped a card to your monitor with the steps on it. Questions go up on the weekly',
+      'pouch. Answers do not come back down.',
       '— R.',
     ].join('\n'),
   },
@@ -173,6 +172,28 @@ export const MAILBOX: MailMessage[] = [
     ].join('\n'),
   },
 ];
+
+// ── The one reply (sprint B; owner's ruling 2026-12-21: "Yes, one line, once") ──
+// The annex does not answer. Once, after the day-3 transmittal of a complete record
+// with no Quippy touch, one line comes back up the wire. No instruction, no reward,
+// dated 1968. It is not in MAILBOX: no day delivers it, and no other run sees it.
+// The ending card prints it (EndState). DRAFT COPY — awaiting the owner's read.
+export const ANNEX_REPLY: MailMessage = {
+  id: 'annex-1968',
+  day: 3,
+  from: 'SITE-41B DEEP-RECORDS ANNEX — RECORDS OFFICE',
+  subject: 'RE: consignments 41B/108 to 41B/110',
+  body: 'Dated 9 November 1968.\nReceived. Third copy agrees.',
+};
+
+/**
+ * A message as the pane sets it: the source is hard-wrapped, so its lines are joined into
+ * paragraphs and the pane does the wrapping (it was doing both — playtest 2026-12-21).
+ * Blank lines and the sign-off ("— R.") keep their own line.
+ */
+export function mailText(body: string): string {
+  return body.replace(/(\S)\n(?!\n|— \S{1,3}(?:\n|$))/g, '$1 ');
+}
 
 // ── Read-state + delivery ───────────────────────────────────────────────────
 

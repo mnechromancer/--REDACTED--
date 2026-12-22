@@ -180,7 +180,12 @@ describe('save and resume — a reload restores the run', () => {
     pushHistory('xref alpha');
     log('amber> xref alpha', 'echo');
     endShift();
-    const json = JSON.stringify(snapshot());
+    const snap = snapshot();
+    // The note is gone from everything AMBER owns. The one copy left is Quippy's
+    // (sprint B, session.kept) — which is the point of it, and not AMBER's to read.
+    expect(snap.session.kept?.notes).toEqual(['remember: alpha']);
+    snap.session.kept = null;
+    const json = JSON.stringify(snap);
     expect(json).not.toContain('remember: alpha');
     expect(json).not.toContain('xref alpha');
     expect(json).not.toContain('the holding alpha names');
@@ -295,7 +300,7 @@ describe('docket — states, never sources, never words', () => {
     const lines = docketLines()!;
     expect(lines[0]).toMatch(/^DOCKET — DAY 1 — \d+ scheduled field\(s\), \d+ requiring work$/);
     expect(lines.some((l) => /SCP-41B-001 · 1\/1 · CLEARED/.test(l))).toBe(true);
-    expect(lines.some((l) => /#a1 agent\s+OUTSTANDING/.test(l))).toBe(true);
+    expect(lines.some((l) => /#a1\s+OUTSTANDING/.test(l))).toBe(true);
     expect(lines.some((l) => /SCP-41B-000 · NOT SCHEDULED FOR TRANSMITTAL/.test(l))).toBe(true);
   });
 

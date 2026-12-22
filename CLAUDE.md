@@ -34,7 +34,7 @@ IndexedDB (`idb`) + localStorage. **Already scaffolded and built** — pipeline,
 forged-citation engine (citation workspace + pinned PREPARE/INITIATE unredaction),
 propagation, exposure/lures/taint, breaches, endings, 80s AMBER register, the Phase-3
 OS surface (concordance/diff/man/ls/status/log/verify), save/resume
-(`persist.svelte.ts`, localStorage); 325 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
+(`persist.svelte.ts`, localStorage); 388 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
 `npm run test`. Do **not** re-scaffold. Deploys to GitHub Pages on push to `main`
 (`.github/workflows/deploy.yml` — rebuilds corpus, tests gate the publish). Obsidian
 authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).
@@ -70,7 +70,7 @@ value once filled). Designations: shelf `REF-##` at Site-81C; inbound `SCP-41B-#
 hundred-blocks by day (day 1 = 101–104). A slot's own file must never hold its truth in
 the clear (the pane header renders `object_class` — a class-word puzzle uses `"withheld"`).
 Reachability = the day gate: every mounted file is openable; xrefs are
-navigation. Body: one `⟦id⟧` per anchor; `> ` blockquote = margin note. Build
+navigation. Body: one `⟦id⟧` per anchor; `> ` blockquote = margin note, `> [!quote]`/`> [!warning]` = record text. Build
 (`scripts/build-corpus.ts`) fails loudly on every rule above.
 
 ## Layout
@@ -99,8 +99,13 @@ fixes (sealed self-file, Quippy's uninvited returns, the ending at `end`), and
 **sprint A — the floor** (`planning/sprint_a_floor.md`): save/resume across a reload,
 command recall + Tab completion, `docket`, citation slips (`log <field>`, the ending's
 manifest), notes shown on their record, the 04:00 report.
-**Next: Phase 5** — Quippy's widening (ghost-text, summarize, batch fill, wipe-memory),
-re-aimed by the next-phase plan (sprint B: it offers what the player is missing). Then
+**Built, gate open: sprint B — temptation** (`planning/sprint_b_temptation.md`; most of
+Phase 5): notes back, ghost-text, summarize, the ending's readback, the 1968 reply. Its
+playtests found nobody tempted; the owner's answer is the shift clock. Batch fill is unbuilt.
+**Built: onboarding** (`planning/onboarding.md`): Redding's card (`card.ts`) walks the first two
+blanks. It replaces the "no tutorial" rule. AMBER still volunteers nothing.
+**Started: sprint C — pressure** (`planning/sprint_c_pressure.md`): the shift clock is built
+(`clock.ts`; AMBER work takes station time, Quippy takes none). Its puzzles are not. Then
 Phase 6 the `map` graph; Phase 7 reference corruption. Each phase ends
 playable.
 

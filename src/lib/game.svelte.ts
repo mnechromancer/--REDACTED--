@@ -38,6 +38,24 @@ export const breaches = new SvelteSet<string>();      // breached item ids
 // supersedes the old watch-item-1 redemption, where an AMBER re-solve cleared taint.
 export const quippyTouched = new SvelteSet<string>(); // anchor_refs ever touched by Quippy
 
+// Off-board assists (sprint B). Not every Quippy assist fills a field: taking
+// yesterday's notes back is a touch with no overlay entry. Such a touch is recorded
+// in `quippyTouched` under a key that is not a field ref (`quippy:<what>`), so the
+// permanent-taint gate (endState reads the set's size) needs no second rule, and its
+// exposure is carried here and summed by recomputeExposure. Still ONE resource
+// (invariant 1): this is exposure Quippy spent, counted where the overlay cannot see it.
+export const offBoard = $state({ exposure: 0 });
+
+/** Record a Quippy assist that touched no field. Permanent, like every touch. */
+export function offBoardTouch(what: string, weight: number): void {
+  const key = `quippy:${what}`;
+  if (quippyTouched.has(key)) return;
+  quippyTouched.add(key);
+  offBoard.exposure += weight;
+  recomputeExposure();
+  evaluateBreaches();
+}
+
 // ── Reachability (v3 frame — the day is the gate) ──────────────────────────
 // The v2 seed-plus-xref-closure gate is RETIRED (Phase 1, decision v3-A/§4.4): the
 // tray is open. A file is reachable iff it is on the SHELF (collection 'local' —
@@ -162,6 +180,7 @@ export function loadCorpus(data: Corpus): void {
   for (const key of Object.keys(corpus)) delete corpus[key];
   Object.assign(corpus, data);
   quippyTouched.clear(); // a fresh corpus is a fresh run — no inherited taint
+  offBoard.exposure = 0;
 }
 
 // ── Ref helpers ────────────────────────────────────────────────────────
@@ -770,7 +789,7 @@ export function endState(): EndState {
 export const STRUCK_PENALTY = 2.5;
 
 export function recomputeExposure(): void {
-  let total = 0;
+  let total = offBoard.exposure; // assists that filled no field (offBoardTouch)
   for (const [ref, entry] of Object.entries(overlay)) {
     // Exposure re-aimed (R§6.4, the design's keystone — design_document.md §3):
     // ONLY Quippy reliance spends. An AMBER edit (the honest cited commit, or a

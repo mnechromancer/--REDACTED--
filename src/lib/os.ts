@@ -24,6 +24,7 @@ import {
   visibleAnchorIds,
   anchorOf,
 } from './game.svelte.ts';
+import { clockTime, readingMin, wasRead } from './clock.ts';
 import { session } from './session.svelte.ts';
 import type { ScpFile, OverlayEntry } from './corpus.ts';
 
@@ -80,10 +81,21 @@ function mountedInbound(): ScpFile[] {
 // one exception is classLabel's: a record that names its class_anchor prints what
 // that field READS once it reads anything — the word is on the page by then.
 
+/** What opening the record costs this shift (clock.ts). */
+function readingLabel(item: string): string {
+  return wasRead(item) ? 'read' : `${readingMin(item)} min`;
+}
+
 /**
  * `ls` — list the holdings. `filter` narrows to one section: 'shelf' (the local
  * reference volumes) or 'batch' (the mounted consignments). Omitted ⇒ both.
  */
+/** What is printed on a shelf volume's spine: its heading, without the designation. */
+function spineTitle(f: ScpFile): string {
+  const heading = /^#\s+(.+)$/m.exec(f.body)?.[1] ?? f.object_class;
+  return heading.replace(`${f.item} — `, '');
+}
+
 export function lsLines(filter?: 'batch' | 'shelf'): string[] {
   const lines: string[] = [];
   const files = Object.values(corpus);
@@ -91,7 +103,7 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
   if (filter !== 'batch') {
     const shelf = files.filter((f) => collectionOf(f) === 'local');
     lines.push(`SHELF — ${shelf.length} reference volume(s)`);
-    for (const f of shelf) lines.push(`  ${f.item} · ${f.object_class}`);
+    for (const f of shelf) lines.push(`  ${f.item} · ${spineTitle(f)} · ${readingLabel(f.item)}`);
   }
 
   if (filter !== 'shelf') {
@@ -104,8 +116,13 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
       const recs = mounted.filter((f) => dayOf(f) === d);
       lines.push(`CONSIGNMENT — DAY ${d} — ${recs.length} record(s)`);
       for (const f of recs) {
+        // Outside the header's total, and its sealed fields are not AMBER's to count out.
+        if (f.entity_self) {
+          lines.push(`  ${f.item} · ${classLabel(f)} · NOT SCHEDULED FOR TRANSMITTAL · ${readingLabel(f.item)}`);
+          continue;
+        }
         const c = fieldCensus(f);
-        lines.push(`  ${f.item} · ${classLabel(f)} · ${c.restored}/${c.total} fields restored`);
+        lines.push(`  ${f.item} · ${classLabel(f)} · ${c.restored}/${c.total} fields restored · ${readingLabel(f.item)}`);
       }
     }
   }
@@ -114,8 +131,8 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
 }
 
 // ── status — the day's state (P3-5) ─────────────────────────────────────────
-// No wall clock — the shift is event-based (`end` turns it over), so the header is
-// the DAY alone. Exposure renders as a diegetic IRREGULARITY INDEX: AMBER measures
+// The header is the day and the station time (clock.ts: work moves it, not a wall clock).
+// Exposure renders as a diegetic IRREGULARITY INDEX: AMBER measures
 // irregularity in its own records; it does not know the cause (it has no record of
 // the cause). The bands reuse the visual-corruption thresholds the chrome already
 // shows (AmberTerminal's corruptBand), so the number and the rot always agree.
@@ -131,10 +148,9 @@ function irregularityBand(): 'NOMINAL' | 'MINOR' | 'ELEVATED' | 'SEVERE' {
 
 /**
  * `status` — day, mount census, field census, transmittal-eligible count, and the
- * irregularity index. The field census covers EVERY mounted inbound record (the
- * self-file included — it is a record on the desk and AMBER reports it honestly);
- * the transmittal-eligible count excludes the self-file, matching `verify`'s QC
- * exclusion (P3-7: QC must not demand a record the win doesn't count). Eligibility
+ * irregularity index. The field census and the eligible count both exclude the
+ * self-file, matching the header tally and `verify`'s QC exclusion (the census used to
+ * include it and read 6 outstanding against the header's 1 — playtest 2026-12-21; P3-7: QC must not demand a record the win doesn't count). Eligibility
  * is compared internally (readsTruth) — no truth word is ever printed.
  */
 export function statusLines(): string[] {
@@ -142,17 +158,17 @@ export function statusLines(): string[] {
   let restored = 0;
   let outstanding = 0;
   let struck = 0;
-  for (const f of records) {
+  const scheduled = records.filter((f) => !f.entity_self);
+  for (const f of scheduled) {
     const c = fieldCensus(f);
     restored += c.restored;
     outstanding += c.outstanding;
     struck += c.struck;
   }
-  const scheduled = records.filter((f) => !f.entity_self);
   const eligible = scheduled.filter(readsTruth).length;
 
   const lines = [
-    `STATUS — DAY ${session.day}`,
+    `STATUS — DAY ${session.day} · ${clockTime()}`,
     `CONSIGNMENT — ${records.length} record(s) mounted`,
     `FIELDS — ${restored} restored · ${outstanding} outstanding · ${struck} struck`,
     `TRANSMITTAL — ${eligible} of ${scheduled.length} record(s) eligible`,
@@ -251,7 +267,7 @@ function docketRows(file: ScpFile): { ref: string; label: string; state: FieldSt
     .filter((a) => !onScreen || onScreen.has(a.id))
     .map((a) => {
       const ref = makeRef(file.item, a.id);
-      return { ref, label: `#${a.id} ${a.slot_type}`, state: fieldState(ref) };
+      return { ref, label: `#${a.id}`, state: fieldState(ref) };
     });
 }
 
@@ -320,7 +336,7 @@ function slipFor(ref: string): string[] {
   const o = overlay[ref];
   if (!o) return [`  ${ref} — no reconstruction on file.`];
   const lines = [
-    `CITATION SLIP — ${ref} (${anchorOf(ref).slot_type})`,
+    `CITATION SLIP — ${ref}`,
     `  WORD ...... 「${o.value}」${o.contradicts_truth ? ' · DISAGREES WITH RECORD' : ''}`,
     `  FILED ..... ${o.day ? `DAY ${o.day} · ` : ''}${filedAs(o)}`,
   ];

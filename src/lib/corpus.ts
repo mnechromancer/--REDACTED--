@@ -142,6 +142,10 @@ export interface ForgedCitation {
   item: string;
   /** the exact prose the player selected and staked as grounding */
   text: string;
+  /** a commit has gone out on it today — the panel folds it away (still staked, still citable) */
+  used?: boolean;
+  /** Cited while no field was prepared: the next PREPARE ticks it. */
+  loose?: boolean;
 }
 
 /** A player-inserted or propagated value sitting over a slot. */

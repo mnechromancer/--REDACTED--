@@ -73,19 +73,18 @@
   // temp credential, no tutorial fiction — the PREMISE lives in the supervisor's mail
   // (day-1 brief); the boot carries only the station's standing notice (the 1600
   // cancellation, in banner language) and points at the message file. AMBER NEVER
-  // names Quippy here (it has no record of it — the entity rides the batch). The one
-  // teaching duty the boot keeps is UI literacy (the playtest fix): AMBER is
-  // keyboard-driven, so the essential verbs are named on the way in.
+  // names Quippy here (it has no record of it — the entity rides the batch). The boot
+  // states the job in three plain lines (none of six new players could say what it was,
+  // 2026-12-22); the steps are on Redding's card (card.ts), not here.
   // Each line is a {tone}:
   //   'sys'    — the machine's own login/header lines
   //   'post'   — [ OK ]/[WARN] diagnostics, the machine talking to itself
   //   'warn'   — a diagnostic failure (the lost source records)
   //   'brief'  — AMBER addressing the operator (the premise)
-  //   'cmd'    — a command the operator can type (taught here, styled like input)
   //   'prompt' — the final hand-over line before BEGIN
   // Onboarding stays SHORT (slow introductions: it types slowly, but says little). AMBER
   // never names Quippy here (§0.2). A blank-text line is a spacer (a typed pause).
-  type BootTone = 'sys' | 'post' | 'warn' | 'brief' | 'cmd' | 'cmdhot' | 'prompt';
+  type BootTone = 'sys' | 'post' | 'warn' | 'brief' | 'prompt';
   const loginLines: { tone: BootTone; text: string }[] = [
     { tone: 'sys', text: 'AMBER  ·  ARCHIVE MANAGEMENT & BATCH ENTRY RESOURCE  ·  rev 4.1' },
     { tone: 'sys', text: 'SITE-81C — REGIONAL RECORDS SATELLITE — RECEIVING STATION' },
@@ -97,15 +96,11 @@
     { tone: 'warn', text: 'return channel to sender ....... NO CARRIER' },
     { tone: 'post', text: 'message file .................... 3 waiting' },
     { tone: 'sys', text: '' },
-    { tone: 'brief', text: 'Operator. Standing notice, receiving stations: consignment material and all working annotation cancel at 1600 station local. Reconstructions committed to the citation ledger before cancellation are excepted. Your assignment is in the message file.' },
-    { tone: 'brief', text: 'This terminal is keyboard-operated. It takes typed commands, not a pointer. The essential ones:' },
-    { tone: 'cmdhot', text: 'mail            — the message file   ◂ START HERE' },
-    { tone: 'cmd', text: 'open <record>   — open a holding by its designation' },
-    { tone: 'cmd', text: 'next            — the next outstanding field  (next doc — the next record)' },
-    { tone: 'cmd', text: 'cite            — stake the text you have selected as grounding' },
-    { tone: 'cmd', text: 'help            — the full command list, any time' },
+    { tone: 'brief', text: 'Operator. Words in these records are blacked out. Restore them.' },
+    { tone: 'brief', text: 'Each missing word is printed in another record. Find it, cite it, type it in.' },
+    { tone: 'brief', text: 'At 1600 the batch is erased. Words restored on a citation stay on file.' },
     { tone: 'sys', text: '' },
-    { tone: 'prompt', text: 'Shift runs 0400 to 1600. Read your mail, then begin.' },
+    { tone: 'prompt', text: 'Shift runs 0400 to 1600. Your assignment is in the message file.' },
   ];
 
   // The same teletype prints three screens: the login (a new run), the warm restart
@@ -144,6 +139,7 @@
       { tone: 'post', text: dots('citation ledger', `${r.onFile} reconstruction(s) ON FILE`) },
       { tone: 'post', text: dots('consignment reel, 0400', r.arrived ? `mounted  (${r.arrived} new · ${r.mounted} in all)` : `no new holdings  (${r.mounted} in all)`) },
     ];
+    if (r.carried) lines.push({ tone: 'post', text: dots('outstanding, carried over', `${r.carried} field(s)`) });
     for (const c of r.recopied) {
       lines.push({ tone: 'post', text: dots(c.item, `copy differs from yesterday · ${c.sections} section(s) now legible`) });
     }
@@ -312,9 +308,11 @@
     </div>
   </main>
 {:else}
-  <!-- Behind an ending the terminal is inert and the overlay is gone: the run is
+  <!-- Under the open overlay the terminal is inert too: it kept taking commands behind
+       the blur, and the panel's field changed under it (playtest 2026-12-21).
+       Behind an ending the terminal is inert and the overlay is gone: the run is
        over, and nothing under the panel may keep answering the keyboard. -->
-  <main class="session" inert={ended}>
+  <main class="session" inert={ended || ui.mode === 'quippy'}>
     <AmberTerminal files={visibleFiles} order={visibleOrder} />
   </main>
 
@@ -397,19 +395,11 @@
     min-height: 1.5em; /* a blank spacer line still takes a row */
   }
   /* Registers: sys/login dim-bright; diagnostics dim; the warn line red; the briefing
-     bright prose; commands styled like typed input (the keyboard lesson); prompt gold. */
+     bright prose; prompt gold. */
   .boot-line.sys { color: var(--amber-fg, #e8b24d); }
   .boot-line.post { color: var(--amber-fg-dim, #8a6a2c); }
   .boot-line.warn { color: var(--amber-red, #e85d5d); }
   .boot-line.brief { color: var(--amber-fg, #e8b24d); line-height: 1.55; margin-top: 0.4rem; }
-  .boot-line.cmd,
-  .boot-line.cmdhot {
-    color: var(--amber-green, #8ad0a0);
-    padding-left: 1.5ch;
-  }
-  .boot-line.cmd::before, .boot-line.cmdhot::before { content: '› '; color: var(--amber-fg-faint, #5a4720); }
-  /* The taught first step burns brighter than the rest of the verb list. */
-  .boot-line.cmdhot { color: #ffd27a; text-shadow: 0 0 8px rgba(255, 210, 122, 0.35); }
   .boot-line.prompt { color: #ffd27a; margin-top: 0.4rem; line-height: 1.55; }
   .caret {
     color: var(--amber-fg, #e8b24d);

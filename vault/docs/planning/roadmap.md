@@ -66,6 +66,8 @@ Prior roadmaps (the v1 epic/milestone table, the v2 phase ledger) live in git hi
 | 4 — Context-puzzle content | ✅ done (2026-07-13) |
 | Playtest fixes + sprint A (the floor) | ✅ done (2026-12-21) |
 | 5 — Quippy's widening | next |
+| Sprint C (pressure) | shift clock built 2026-12-21, puzzles open |
+| Onboarding (`onboarding.md`) | built 2026-12-22: Redding's card, plain refusals; needs a person's run |
 | 6–7 | horizon |
 
 Each phase ends playable. Update this table at each phase close; record decisions in

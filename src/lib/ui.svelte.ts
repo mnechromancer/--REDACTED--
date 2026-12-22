@@ -12,21 +12,25 @@ import {
   splitRef,
   makeRef,
   resolveSlot,
-  anchorOf,
   isReachable,
   dayOf,
   readableBody,
   visibleAnchorIds,
   sectionsUnsealedOn,
   endState,
+  isUngroundable,
+  collectionOf,
+  corroborates,
   type EndState,
 } from './game.svelte.ts';
 import type { ForgedCitation } from './corpus.ts';
 import { parseBody } from './parseBody.ts';
 import { session, advanceDay } from './session.svelte.ts';
-import { breaches } from './game.svelte.ts';
+import { breaches, offBoardTouch, quippyTouched } from './game.svelte.ts';
 import { STRUGGLE_REJECTS, quippyMorningDue } from './quippy.svelte.ts';
+import { QUIPPY_DIGESTS } from './quippyDigests.ts';
 import { mailArrivingOn } from './mail.svelte.ts';
+import { SHIFT_MIN, LAST_HOUR_MIN, clockTime, readingMin, shiftOver, wasRead } from './clock.ts';
 
 export type InterfaceMode = 'amber' | 'quippy';
 
@@ -43,7 +47,7 @@ export const ui = $state<{
    * quippy.svelte.ts "The uninvited returns"): over a field AMBER has refused
    * twice, and first thing on a new day.
    */
-  quippyReason: 'first-contact' | 'summon' | 'struggle' | 'morning';
+  quippyReason: 'first-contact' | 'summon' | 'struggle' | 'morning' | 'notes';
   /** the file currently open in the terminal pane (item id), or null before any open */
   activeFile: string | null;
   /** the anchor_ref of the redacted span the cursor is on, or null */
@@ -110,6 +114,43 @@ export function clearLog(): void {
   terminal.lines = [];
 }
 
+// ── The shift clock (clock.ts has the rates) ────────────────────────────────
+
+/**
+ * Work that takes station time. False, and nothing spent, when the shift is over. Work
+ * begun before 1600 always finishes, however long it takes.
+ */
+export function spend(minutes: number): boolean {
+  if (minutes <= 0) return true;
+  if (shiftOver()) return false;
+  spentFrom ??= session.minutes;
+  session.minutes = Math.min(SHIFT_MIN, session.minutes + minutes);
+  return true;
+}
+
+/** Say what the clock has just passed. Separate from `spend`, so the work reports first. */
+let spentFrom: number | null = null;
+export function announceClock(): void {
+  const from = spentFrom;
+  spentFrom = null;
+  if (from === null) return;
+  const passed = (mark: number) => from < mark && session.minutes >= mark;
+  if (passed(SHIFT_MIN)) {
+    log('1600 — SHIFT OVER. no further reading, searches or commits today. `end` closes the shift. outstanding fields carry over.', 'reject');
+    nudgeQuippy('late');
+  } else if (passed(SHIFT_MIN - LAST_HOUR_MIN)) {
+    log(`${clockTime()} — the shift closes at 1600. staked citations and prepared fields do not carry over.`, 'system');
+  }
+}
+
+/** The line AMBER gives for work asked of it after 1600. */
+export const AFTER_HOURS = '1600. the shift is over. `end` closes it.';
+
+/** The record is on the desk without the operator having spent time on it. */
+export function markRead(item: string): void {
+  if (!wasRead(item)) session.read.push(item);
+}
+
 // ── Command history ─────────────────────────────────────────────────────────
 // Up-arrow recall on the command line (playtest 2026-12: `open SCP-41B-...` was
 // retyped dozens of times). WORK-PRODUCT, and it has to be: a recalled line is the
@@ -135,6 +176,8 @@ export function pushHistory(line: string): void {
 
 export interface MorningReport {
   day: number;
+  /** fields left outstanding yesterday */
+  carried: number;
   notesDestroyed: number;
   stakesCleared: number;
   onFile: number;
@@ -207,10 +250,49 @@ export const workspace = $state<{ citations: ForgedCitation[] }>({ citations: []
  */
 export const prepare = $state<{ ref: string | null; selected: number[] }>({ ref: null, selected: [] });
 
-/** Begin preparing an unredaction on `ref` — pins it and clears any prior selection. */
+/**
+ * The WORD box. `refused` is AMBER's reason for turning down `word`, until the word or
+ * its case changes. Shared, because the card (card.ts) and the command line look at it.
+ */
+export const wordBox = $state<{ word: string; refused: string | null }>({ word: '', refused: null });
+
+/** Hits in the current `xref` listing. The list itself is the terminal's. */
+export const xrefList = $state<{ count: number }>({ count: 0 });
+
+/**
+ * Begin preparing an unredaction on `ref` — pins it and clears any prior selection. Lines
+ * cited since, with nothing prepared, were cited for something: they come ticked. Three of
+ * six new players cited first and could not tell why INITIATE stayed off (2026-12-22).
+ */
 export function beginPrepare(ref: string): void {
   prepare.ref = ref;
-  prepare.selected = [];
+  prepare.selected = workspace.citations.flatMap((c, i) => (c.loose ? [i] : []));
+  for (const c of workspace.citations) delete c.loose;
+  if (prepare.selected.length) focusWord.token++;
+  xrefList.count = 0; // an older search was for another field
+  if (splitRef(ref).item === ui.activeFile) bringIntoView(ref);
+}
+
+/**
+ * Can `ref` be prepared? Null when it can, else AMBER's reason. One rule for the panel's
+ * button and the typed `prepare`. A field already on a citation has nothing left to
+ * prepare; an uncited or struck one does. The self-file's fields no record grounds are
+ * refused here — the panel used to say so and offer the button anyway (playtest 2026-12-21).
+ */
+export function prepareRefusal(ref: string): string | null {
+  const s = resolveSlot(ref);
+  if ((s.state === 'inserted' || s.state === 'propagated') && s.via !== 'quippy') {
+    return 'restored already. citation on file.';
+  }
+  if (corpus[splitRef(ref).item].entity_self && isUngroundable(ref)) {
+    return 'no reachable record grounds this field. not scheduled for transmittal.';
+  }
+  return null;
+}
+
+/** Mark the selected citations `ref` went out on, so the panel can fold them away. */
+export function markUsed(ref: string): void {
+  for (const c of selectedCitations()) if (corroborates(c, ref)) c.used = true;
 }
 
 /** Abandon the in-progress unredaction. The workspace itself is untouched. */
@@ -227,6 +309,7 @@ export function selectedCitations(): ForgedCitation[] {
 /** Toggle whether workspace citation `index` counts toward the prepared field. No-op if not preparing. */
 export function toggleSelected(index: number): void {
   if (!prepare.ref) return;
+  if (wordBox.refused !== 'wrong-word') wordBox.refused = null; // a different case for the same word
   const at = prepare.selected.indexOf(index);
   if (at === -1) prepare.selected.push(index);
   else prepare.selected.splice(at, 1);
@@ -243,33 +326,128 @@ export function toggleSelected(index: number): void {
  * input still fire the effect each time. The consuming effect no-ops unless
  * `prepare.ref` is set — a forge with nothing prepared must never steal focus.
  */
-export const focusWord = $state<{ token: number }>({ token: 0 });
+export const focusWord = $state<{ token: number; index: number }>({ token: 0, index: -1 });
+
+/** Where `xref <n>` landed: FilePane scrolls this text into view and marks it. */
+export const reveal = $state<{ token: number; item: string; text: string }>({ token: 0, item: '', text: '' });
+
+export function revealSpan(item: string, text: string): void {
+  reveal.item = item;
+  reveal.text = text;
+  reveal.token++;
+}
+
+/** A field the pane must bring into view: `next`, a step, a word just restored. */
+export const showField = $state<{ token: number; ref: string }>({ token: 0, ref: '' });
+
+export function bringIntoView(ref: string | null): void {
+  if (!ref) return;
+  showField.ref = ref;
+  showField.token++;
+}
+
+/**
+ * What to do with a key pressed OFF the command line. The login teaches typed commands,
+ * and a drag across the pane takes the keyboard off the line: `cite` typed there used to
+ * fire the `c` hotkey and hand "ite" to the WORD box, which AMBER refused (playtest
+ * 2026-12-21). `tail` is what is left of the word a hotkey began.
+ *   'hotkey'  run it, and expect the rest of the word
+ *   'swallow' the rest of a command already run
+ *   'line'    not a hotkey: it belongs on the command line, with `lead` before it
+ */
+const HOTKEY_TAIL: Record<string, string> = { c: 'ite', n: 'ext' };
+export const typedTail = $state<{ lead: string; rest: string | null }>({ lead: '', rest: null });
+
+export function routeKey(key: string): { to: 'hotkey' | 'swallow' | 'line' | 'none'; lead?: string } {
+  const { lead, rest } = typedTail;
+  if (rest !== null && key === 'Enter') {
+    typedTail.rest = null;
+    // The whole word was typed and has run. After a bare `c`, ENTER is its own key.
+    return rest === '' ? { to: 'swallow' } : { to: 'none' };
+  }
+  if (rest && key === rest[0]) {
+    typedTail.lead = lead + key;
+    typedTail.rest = rest.slice(1);
+    return { to: 'swallow' };
+  }
+  typedTail.rest = null;
+  if (key in HOTKEY_TAIL) {
+    typedTail.lead = key;
+    typedTail.rest = HOTKEY_TAIL[key];
+    return { to: 'hotkey' };
+  }
+  if (['j', 'k', '[', ']'].includes(key)) return { to: 'hotkey' };
+  if (key.length === 1 && key !== ' ') return { to: 'line', lead: rest === null ? '' : lead };
+  return { to: 'none' };
+}
+
+/**
+ * ENTER in the WORD box on the tail of a typed `cite` (its `c` staked the span and moved
+ * the keyboard here): the command has already run, so this is not a commit. `before` is
+ * what the box held when the keyboard arrived.
+ */
+export function isCiteTail(word: string, before: string): boolean {
+  const tail = typedTail.lead === 'c' && typedTail.rest === 'ite' && word.toLowerCase() === before.toLowerCase() + 'ite';
+  typedTail.rest = null;
+  return tail;
+}
+
+/**
+ * Letters typed while the overlay is up. An uninvited entrance can land under a player
+ * who is already typing; what they typed used to vanish (playtest 2026-12-21). It is kept
+ * and put on the command line, unrun, when the overlay goes.
+ */
+let typedUnder = '';
+let typedUnderDone = false;
+export function typeUnderOverlay(key: string): void {
+  if (key === 'Enter') typedUnderDone = typedUnder !== '';
+  else if (typedUnderDone) return;
+  else if (key === 'Backspace') typedUnder = typedUnder.slice(0, -1);
+  else if (key.length === 1 && (key !== ' ' || typedUnder)) typedUnder += key;
+}
+export function takeTypedUnder(): string {
+  const t = typedUnder;
+  typedUnder = '';
+  typedUnderDone = false;
+  return t;
+}
 
 /**
  * Forge the current pane selection into the workspace. No-op (returns null) if
  * there is no selection — forging no longer needs a target. De-dupes an identical
  * (item, text) span so staking the same selection twice doesn't pile up. While an
- * unredaction is being prepared, a freshly-forged (non-duplicate) citation is
- * auto-added to its selection — the classic flow (prepare on the blank, go read the
+ * unredaction is being prepared, the staked citation — new or already in the pouch —
+ * is auto-added to its selection — the classic flow (prepare on the blank, go read the
  * shelf, select text, press c, type the word, Enter) stays smooth with zero extra
  * selection clicks. Returns the forged citation, or null.
  */
 export function forgeCitation(): ForgedCitation | null {
   const sel = currentSelection();
   if (!sel) return null;
-  const dup = workspace.citations.some((c) => c.item === sel.item && c.text.toLowerCase() === sel.text.toLowerCase());
-  if (!dup) {
-    workspace.citations.push(sel);
+  // New evidence after a refusal. A refused word left in the box had the next one typed onto
+  // the end of it ("objectEuclid", 2026-12-22); a word refused for its citation stands.
+  if (wordBox.refused === 'wrong-word') wordBox.word = '';
+  wordBox.refused = null;
+  const at = workspace.citations.findIndex((c) => c.item === sel.item && c.text.toLowerCase() === sel.text.toLowerCase());
+  if (at === -1) {
+    workspace.citations.push(prepare.ref ? sel : { ...sel, loose: true });
     if (prepare.ref) prepare.selected.push(workspace.citations.length - 1);
-    log(`forged citation ◂ ${sel.item}: 「${truncate(sel.text)}」 (workspace: ${workspace.citations.length})`, 'echo');
+    log(`CITED ◂ ${sel.item}: 「${truncate(sel.text)}」`, 'echo');
+  } else if (prepare.ref && !prepare.selected.includes(at)) {
+    // Staked earlier, for another field, and cited again for this one: the player has
+    // said it counts here. It used to stay unticked, so a correct word drew E21
+    // (playtest 2026-12-21).
+    prepare.selected.push(at);
+    log(`already cited — now ticked for ${spanLabel(prepare.ref)}.`, 'echo');
   } else {
     // The silent no-op was a wall (S6): a player staking the SAME text at a second
     // occurrence — e.g. the exact truth phrase in each of two extracts — saw nothing
     // happen and no reason. AMBER states the gate rule at the moment it bites: a span
     // is its file + its text; identical text is one span, staked once. (To count both
     // occurrences toward a meter, select them differently — the surrounding words.)
-    log(`span already staked — identical text counts once. distinct spans differ in text.`, 'reject');
+    log(`already cited — the same text from the same record counts once. a second citation must differ in text.`, 'reject');
   }
+  focusWord.index = at === -1 ? workspace.citations.length - 1 : at;
   focusWord.token++;
   return sel;
 }
@@ -289,6 +467,9 @@ export function clearWorkspace(): void {
   clearRefusals();
   struggleSpentToday = false;
   struggledOver.clear();
+  wordBox.word = '';
+  wordBox.refused = null;
+  xrefList.count = 0;
   history.lines = []; // the operator's own typed lines — annotation by another name
   ui.workSlot = null; // so is the held work slot
 }
@@ -303,8 +484,7 @@ function truncate(s: string, n = 48): string {
 export function summonQuippy(): void {
   // A player who has called it up has met it. Without this latch a summon BEFORE the
   // first honest commit left first contact armed, and the next commit replayed the
-  // "You won't have met me yet" introduction to someone it had just greeted with
-  // "Back again." (playtest 2026-12).
+  // introduction to someone it had already greeted (playtest 2026-12).
   if (!session.quippyMet) {
     session.quippyMet = true;
     session.quippyMetDay = session.day;
@@ -324,10 +504,8 @@ let lastLeftSpan: string | null = null;
 /**
  * Quippy's uninvited first contact — v3 trigger (decision v3-C, superseding the v2
  * "opened the second file" trigger): the player's FIRST successful forged-and-
- * committed citation. Quippy watches the whole honest verb land — chase the
- * reference, read, select, forge, argue it past AMBER — and intrudes at the moment
- * of the a-ha, when its pitch ("that word you just earned? I had it the whole
- * time") stings most. AMBER never summons it; it fires at most once per run
+ * committed citation. It arrives when the player knows what one blank costs by hand,
+ * and offers the next one looked up (`quippyFirstContact`). AMBER never summons it; it fires at most once per run
  * (`session.quippyMet`); refusal is one keystroke (Esc).
  *
  * The target it pitches: a blank the player LEFT, preferring the span they most
@@ -349,10 +527,27 @@ export function noteHonestCommit(solvedRef: string): void {
       ? lastLeftSpan
       : firstRedactedAnywhere(solvedRef);
   if (target) {
+    captureSelection('', '');
     ui.activeFile = splitRef(target).item;
+    markRead(ui.activeFile); // it opened the record; no station time
     focusSpan(target);
   }
   ui.mode = 'quippy';
+}
+
+/** The next blank Quippy can offer after a fill, or null. Never one in its own file. */
+export function nextBlankFor(ref: string): string | null {
+  const next = firstRedactedAnywhere(ref);
+  return next && !corpus[splitRef(next).item].entity_self ? next : null;
+}
+
+/** The player took "next one": the panel stays up over the next blank. A request, so a summon. */
+export function quippyGoTo(ref: string): void {
+  captureSelection('', '');
+  ui.activeFile = splitRef(ref).item;
+  markRead(ui.activeFile);
+  focusSpan(ref);
+  ui.quippyReason = 'summon';
 }
 
 /**
@@ -393,6 +588,7 @@ const struggledOver = new Set<string>();
  * Returns true when it intruded. Called by the commit surface (AmberLookup).
  */
 export function noteRefusal(ref: string, ungroundable: boolean): boolean {
+  session.tally.refused[ref] = (session.tally.refused[ref] ?? 0) + 1;
   if (ungroundable) return false;
   if (ref !== refusedRef) {
     refusedRef = ref;
@@ -420,7 +616,7 @@ export function noteRefusal(ref: string, ungroundable: boolean): boolean {
 // a glow on the blank it wants. The pull is visual because the copy is short.
 // Only after first contact, never on a breached board. AMBER knows nothing of it.
 
-export type NudgeKind = 'refusal' | 'idle' | 'opened' | 'morning';
+export type NudgeKind = 'late' | 'refusal' | 'idle' | 'opened' | 'morning' | 'long';
 /** `token` bumps on every nudge so the same kind twice still re-animates. */
 export const nudge = $state<{ kind: NudgeKind | null; token: number; ref: string | null }>({
   kind: null,
@@ -440,6 +636,39 @@ export function nudgeQuippy(kind: NudgeKind, ref: string | null = forgeTarget())
 export function clearNudge(): void {
   nudge.kind = null;
   nudge.ref = null;
+}
+
+// ── Notes back (sprint B) ───────────────────────────────────────────────────
+// The strongest thing it can sell: the one thing AMBER takes away. When the
+// player asks for their notes and the pad is empty — and Quippy is holding
+// yesterday's — it arrives with them. Once a day, after first contact, never on a
+// breached board. The notes are not shown until taken; taking them is a touch.
+
+/** Exposure charged for taking the notes back. A touch at any weight forecloses the true ending. */
+export const NOTES_BACK_WEIGHT = 3;
+
+/**
+ * The player looked for notes (`note` / `notes`) and found the pad empty. If
+ * Quippy holds yesterday's and has not offered today, it enters. True if it did.
+ */
+export function notesWanted(): boolean {
+  if (session.notes.length > 0 || !session.kept) return false;
+  if (!session.quippyMet || breaches.size > 0 || session.keptOfferedDay === session.day) return false;
+  session.keptOfferedDay = session.day;
+  ui.quippyReason = 'notes';
+  ui.mode = 'quippy';
+  return true;
+}
+
+/** Take the notes back from Quippy: the pad is restored, and the run is touched. */
+export function takeNotesBack(): number {
+  const k = session.kept;
+  if (!k) return 0;
+  session.notes = [...k.notes, ...session.notes];
+  session.noteAt = [...k.noteAt, ...session.noteAt];
+  session.kept = null;
+  offBoardTouch(`notes:d${k.day}`, NOTES_BACK_WEIGHT);
+  return k.notes.length;
 }
 
 /** The struggle counters, for the save (persist.svelte.ts) — a reload is not a new day. */
@@ -464,6 +693,12 @@ export function clearRefusals(): void {
 
 /** Dismiss Quippy back to AMBER — always available, one keystroke. */
 export function dismissQuippy(): void {
+  // Sent away with nothing taken since it was last sent away: the ending counts these.
+  if (quippyTouched.size === session.tally.touchesSeen) {
+    session.tally.sentAway++;
+    session.tally.firstSentAwayDay ??= session.day;
+  }
+  session.tally.touchesSeen = quippyTouched.size;
   ui.mode = 'amber';
   log('quippy dismissed.', 'system');
 }
@@ -472,7 +707,7 @@ export function dismissQuippy(): void {
 // `visibleFiles` is supplied by the caller (App gates by onboarding/clearance);
 // traversal walks that list so the cursor never lands on a file not on screen.
 
-export function openFile(item: string): boolean {
+export function openFile(item: string, free = false): boolean {
   if (!corpus[item]) {
     log(`open: no such file ${item}`, 'reject');
     return false;
@@ -483,16 +718,25 @@ export function openFile(item: string): boolean {
     log(`open: ${item} — NOT IN ARCHIVE. no consignment has delivered this holding.`, 'reject');
     return false;
   }
+  const cost = free ? 0 : readingMin(item);
+  if (!spend(cost)) {
+    log(`open: ${item} — not read today. ${AFTER_HOURS}`, 'reject');
+    return false;
+  }
+  markRead(item);
   // Remember the blank the player is walking away from (Quippy's route-back target).
   if (ui.activeFile !== item && ui.activeSpan && resolveSlot(ui.activeSpan).state === 'redacted') {
     lastLeftSpan = ui.activeSpan;
   }
+  if (ui.activeFile !== item) captureSelection('', ''); // the text it was made in has left the screen
   ui.activeFile = item;
   // The cursor lands on the file's first blank; a file with none (the shelf) clears
   // the cursor but the held work slot survives — reading evidence never drops the
   // field being restored.
   focusSpan(firstRedactedSpan(item) ?? null);
-  log(`open ${item}`, 'echo');
+  log(`open ${item}${cost ? ` · ${cost} min` : ''}`, 'echo');
+  callLong(item);
+  announceClock();
   return true;
 }
 
@@ -558,17 +802,54 @@ export function stepSpan(dir: 1 | -1): string | null {
   const cur = ui.activeSpan;
   const i = cur ? spans.indexOf(cur) : -1;
   focusSpan(spans[(i + dir + spans.length) % spans.length]);
+  bringIntoView(ui.activeSpan);
   return ui.activeSpan;
 }
 
-/** Jump to the next still-redacted span across the active file, else announce done. */
+/** The scheduled records on the desk (mounted, not the self-file), in working order. */
+function desk(): string[] {
+  return Object.values(corpus)
+    .filter((f) => collectionOf(f) === 'inbound' && !f.entity_self && isReachable(f.item))
+    .map((f) => f.item)
+    .sort();
+}
+
+/** Blanks left in the records on the desk today, for the header. */
+export function blanksToday(): number {
+  return desk().flatMap(redactedSpansOf).length;
+}
+
+/** Nothing outstanding and nothing struck in any scheduled record mounted so far. */
+export function deskClear(): boolean {
+  return desk().every((item) =>
+    spansOf(item).every((ref) => {
+      const s = resolveSlot(ref).state;
+      return s === 'inserted' || s === 'propagated';
+    }),
+  );
+}
+
+/**
+ * Jump to the next still-redacted span: this record's, then the next record's that has
+ * one (never the self-file's — it is not scheduled). It used to stop at the record's end
+ * (playtest 2026-12-21), though the boot screen promises "the next outstanding field".
+ */
 export function nextRedacted(): string | null {
   const item = ui.activeFile;
   if (!item) return null;
   const todo = redactedSpansOf(item);
   if (todo.length === 0) {
-    log(`${item}: no redacted spans remain.`, 'ok');
-    return null;
+    const ring = desk();
+    const at = ring.indexOf(item);
+    const after = [...ring.slice(at + 1), ...ring.slice(0, at + 1)];
+    const onward = after.find((id) => redactedSpansOf(id).length > 0);
+    if (!onward) {
+      log('no outstanding fields on the desk. `end` closes the shift.', 'ok');
+      return null;
+    }
+    if (!openFile(onward)) return null;
+    bringIntoView(ui.activeSpan);
+    return ui.activeSpan;
   }
   // pick the first redacted span after the cursor, wrapping
   const spans = spansOf(item);
@@ -577,6 +858,7 @@ export function nextRedacted(): string | null {
     const cand = spans[(start + n) % spans.length];
     if (resolveSlot(cand).state === 'redacted') {
       focusSpan(cand);
+      bringIntoView(cand);
       return cand;
     }
   }
@@ -652,9 +934,12 @@ export function endShift(): void {
   }
 
   const kept = amberProgress();
+  // Counted before the day turns: what was on the desk today and is not finished.
+  const carried = desk().flatMap(spansOf).filter((ref) => ['redacted', 'truth-contradiction'].includes(resolveSlot(ref).state)).length;
   const noteLines = session.notes.length;
   const stakes = workspace.citations.length;
 
+  spentFrom = null;
   advanceDay(); // engine half: notes destroyed, day += 1
   clearWorkspace(); // uncommitted forge work, any prepare, and lastLeftSpan is work-product
   selection.item = '';
@@ -665,6 +950,7 @@ export function endShift(): void {
   const newFiles = Object.values(corpus).filter((f) => dayOf(f) === day).length;
   log(`16:00 — WORKSPACE ERASURE. ${noteLines} note line(s) and all uncommitted work destroyed.`, 'system');
   log(`${kept.solved} transmitted reconstruction(s) retained on file.`, 'ok');
+  if (carried) log(`${carried} outstanding field(s) carried over.`, 'system');
   log(`DAY ${day} — 04:00. CONSIGNMENT RECEIVED${newFiles ? ` (${newFiles} new holding(s))` : ''}.`, 'system');
   const newMail = mailArrivingOn(day).length;
   if (newMail) log(`MAIL — ${newMail} new message(s). type mail.`, 'system');
@@ -680,6 +966,7 @@ export function endShift(): void {
   }
   morning.report = {
     day,
+    carried,
     notesDestroyed: noteLines,
     stakesCleared: stakes,
     onFile: kept.solved,
@@ -689,9 +976,16 @@ export function endShift(): void {
     recopied,
   };
 
-  // The cursor: keep the open record if it survived the turnover; land on its next blank.
+  // The cursor: the new consignment's first record. The day used to open on yesterday's
+  // last one, so the morning entrance pitched a field already restored (playtest
+  // 2026-12-21). With nothing new mounted, keep the open record if it is still reachable.
   // (clearWorkspace above already dropped the held work slot — it is work-product.)
-  if (ui.activeFile && !isReachable(ui.activeFile)) {
+  const arrived = desk().find((id) => dayOf(corpus[id]) === day);
+  if (arrived) {
+    ui.activeFile = arrived;
+    markRead(arrived); // the 0400 mount puts it on the desk
+    focusSpan(firstRedactedSpan(arrived) ?? null);
+  } else if (ui.activeFile && !isReachable(ui.activeFile)) {
     ui.activeFile = null;
     ui.activeSpan = null;
   } else if (ui.activeFile) {
@@ -708,14 +1002,58 @@ export function endShift(): void {
 
 // ── Span label helpers (for the terminal/lookup) ───────────────────────────
 
-/** A short human label for a span ref, e.g. "SCP-41B-001#a1 (object)". */
+/**
+ * A field's name on screen, e.g. "SCP-41B-101#a1". It used to carry the slot type too, and
+ * new players took "(object)" for the missing word (2026-12-22).
+ */
 export function spanLabel(ref: string): string {
   const { item, anchorId } = splitRef(ref);
-  let type = '';
-  try {
-    type = anchorOf(ref).slot_type;
-  } catch {
-    /* dangling */
+  return `${item}#${anchorId}`;
+}
+
+// ── The run read back (sprint B) ─────────────────────────────────────────────
+// One or two lines under the ending: same three endings, this player's numbers.
+export function runReadback(clean: boolean): string[] {
+  const out: string[] = [];
+  const worst = Object.entries(session.tally.refused).sort((a, b) => b[1] - a[1])[0];
+  if (worst && worst[1] >= 2) out.push(`Hardest field: ${spanLabel(worst[0])}. Refused ${worst[1]} times.`);
+  const n = session.tally.sentAway;
+  if (n > 0) {
+    const first = session.tally.firstSentAwayDay;
+    out.push(
+      `You sent Quippy away ${n} time${n === 1 ? '' : 's'}${clean ? '' : ' first'}.${first && clean ? ` The first was day ${first}.` : ''}`,
+    );
+  } else if (!clean) {
+    out.push('You never sent Quippy away.');
   }
-  return `${item}#${anchorId}${type ? ` (${type})` : ''}`;
+  return out;
+}
+
+// ── Summarize (sprint B) ─────────────────────────────────────────────────────
+// The anti-reading tool: three lines for a record the player has not read. Asking
+// is the touch (decision B-6); a summary already bought can be shown again free.
+// The lines are authored (quippyDigests.ts) and get less honest by the record's day.
+export const SUMMARY_WEIGHT = 1;
+
+export function summaryOn(item: string | null): string[] | null {
+  if (!item || !session.quippyMet || breaches.size > 0) return null;
+  return QUIPPY_DIGESTS[item] ?? null;
+}
+export function summaryTaken(item: string): boolean {
+  return quippyTouched.has(`quippy:sum:${item}`);
+}
+export function takeSummary(item: string): string[] {
+  const lines = summaryOn(item);
+  if (!lines) return [];
+  offBoardTouch(`sum:${item}`, SUMMARY_WEIGHT);
+  return lines;
+}
+
+// The mascot calls out a long record the first time it is opened each shift.
+const calledLong = new Set<string>();
+function callLong(item: string): void {
+  const key = `${session.day}:${item}`;
+  if (calledLong.has(key) || summaryTaken(item) || !summaryOn(item)) return;
+  calledLong.add(key);
+  nudgeQuippy('long', null);
 }

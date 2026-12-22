@@ -46,9 +46,9 @@ The horror lives in a contrast, so the contrast is specced as content.
   anything. It is cold and it is correct, and that coldness is, by the end, the most
   trustworthy thing on the terminal.
 - **Quippy:** warm, eager, first-person, present. It greets you. It is delighted to help
-  and visibly disappointed when you do the work yourself. It frames the hard tool as the
-  broken one — its pitch is that AMBER is old and beneath you, that a modern archivist
-  shouldn't chase citations by hand. It offers to relieve you of literacy.
+  and good at it: it says what a blank is asking for and shows where it found the word.
+  At low it never talks down, never knocks AMBER and never hints at a price (B-8,
+  `sprint_b_temptation.md`). It offers to relieve you of literacy, and it is polite about it.
 - **Casting rule:** Quippy is the only voice in the game that speaks in the first person
   and *wants*. Ration it. Keep it calm even at its most proprietary — never theatrical.
   The friendliness is the threat; loudness would let the player off the hook.
@@ -86,7 +86,7 @@ is actionable: a player who hears Quippy curdle can stop summoning it and finish
 
 | Band | Tone | Offer behavior |
 |---|---|---|
-| **Low** | Bright, clerical, mildly pushy. | Fills offer the truth; where a lure exists it appears framed as the interesting alternative. Summaries ⟨Phase 5⟩ accurate. |
+| **Low** | Bright, clerical, competent. | Fills offer the truth, with its source; where a lure exists it appears framed as the interesting alternative. Summaries ⟨Phase 5⟩ accurate. |
 | **Mid** | Subtly editorial; the first quiet *we*. | Recommends the lure, down-ranks the truth. Summaries begin editorializing; ghost-text grows insistent. |
 | **High** | Familiar → proprietary: *ours*, *re-shelving*; disappointed when you use AMBER. | Omits the truth where a lure exists; offers batch fills; offers to keep your notes past 4 PM. |
 | **Post-breach** | Drops the act. Calm, certain, no longer pretending to serve. | Auto-suggests and performs unrequested work (cover for breach effects). |

@@ -6,13 +6,15 @@
   // pane; summon Quippy), and the terminal log. Monochrome, clinical — the
   // honest tool. Quippy is a distinct overlay summoned over this (Step 5); the
   // switch is always one keystroke (the refusable thesis).
+  import { untrack } from 'svelte';
   import type { ScpFile } from '../lib/corpus.ts';
-  import { corpus, boardState, endState, exposure, breaches, collectionOf, isReachable, BREACH_THRESHOLD } from '../lib/game.svelte.ts';
+  import { corpus, boardState, endState, exposure, breaches, collectionOf, isReachable, overlay, resolveSlot, splitRef, BREACH_THRESHOLD } from '../lib/game.svelte.ts';
   import { concordance, type ConcordanceHit } from '../lib/concordance.ts';
   import { renderedLines } from '../lib/renderedText.ts';
   import { diffRecords, type DiffRow } from '../lib/diffRecords.ts';
   import { manPage, manIndex } from '../lib/manpages.ts';
   import { lsLines, statusLines, ledgerLines, verifyLines, docketLines, slipLines, notesLines } from '../lib/os.ts';
+  import { SEARCH_MIN, LAST_HOUR_MIN, SHIFT_MIN, clockTime, readingMin, shiftOver } from '../lib/clock.ts';
   import { complete } from '../lib/complete.ts';
   import { resume } from '../lib/persist.svelte.ts';
   import {
@@ -29,17 +31,37 @@
     forgeTarget,
     currentSelection,
     captureSelection,
+    revealSpan,
+    bringIntoView,
+    blanksToday,
+    workspace,
     xrefLinksOf,
     endShift,
     prepare,
+    wordBox,
+    xrefList,
+    selectedCitations,
+    beginPrepare,
+    prepareRefusal,
     history,
     pushHistory,
     runEnded,
+    notesWanted,
+    routeKey,
+    spend,
+    announceClock,
+    markRead as markFileRead,
+    AFTER_HOURS,
+    typeUnderOverlay,
+    takeTypedUnder,
   } from '../lib/ui.svelte.ts';
   import { session, addNote } from '../lib/session.svelte.ts';
-  import { deliveredMail, isRead, markRead, unreadCount, type MailMessage } from '../lib/mail.svelte.ts';
+  import { MAILBOX, deliveredMail, isRead, markRead, unreadCount, mailText, type MailMessage } from '../lib/mail.svelte.ts';
   import FilePane from './FilePane.svelte';
   import AmberLookup from './AmberLookup.svelte';
+  import DeskCard from './DeskCard.svelte';
+  import { cardStep, PRIMER } from '../lib/card.ts';
+  import { card, setCardDown } from '../lib/desk.svelte.ts';
 
   // The caller supplies the files currently on screen (App gates by onboarding),
   // plus the canonical open order for traversal. v2 reset: no clearance/raise —
@@ -74,7 +96,7 @@
   // records and how to move between them.
   let announced = $state(false);
   $effect(() => {
-    if (!ui.activeFile && order.length > 0 && corpus[order[0]]) openFile(order[0]);
+    if (!ui.activeFile && order.length > 0 && corpus[order[0]]) openFile(order[0], true); // the 0400 mount puts the first record on the desk
     if (!announced && files.length > 0 && resume.restored) {
       // A restored run comes back with its own log; the first-mount listing would be
       // a second welcome. One line states what happened, in the machine's terms.
@@ -87,12 +109,71 @@
       const shelf = files.filter((f) => collectionOf(f) === 'local').map((f) => f.item);
       log(`MOUNT — consignment, ${inbound.length} record(s): ${inbound.join(' · ')}`, 'system');
       if (shelf.length) log(`SHELF — ${shelf.length} reference volume(s): ${shelf.join(' · ')}`, 'system');
-      log('cycle records with ] and [ · open <designation> opens one · next jumps to the next outstanding field.', 'system');
+      log('reading, searching and refused words take station time. the shift closes at 1600. type clock for the time left.', 'system');
       if (unreadCount() > 0) log(`MAIL — ${unreadCount()} unread. type mail.`, 'system');
     }
   });
 
   let command = $state('');
+
+  // ── Redding's card (card.ts) ──────────────────────────────────────────────
+  // Worked out from the terminal as it stands, every time, so it cannot fall out of step.
+  let lineHasKeys = $state(false);
+  const step = $derived.by(() => {
+    const at = forgeTarget();
+    const sel = currentSelection();
+    return cardStep({
+      commits: Object.values(overlay).filter((o) => o.citedIn).length,
+      day: session.day,
+      briefRead: isRead(MAILBOX[0].id),
+      mailOpen: !!mailView,
+      activeFile: ui.activeFile,
+      blankIn: at && resolveSlot(at).state === 'redacted' && !prepareRefusal(at) ? splitRef(at).item : null,
+      preparedIn: prepare.ref ? splitRef(prepare.ref).item : null,
+      citedFrom: selectedCitations().map((c) => c.item),
+      selecting: !!sel && !workspace.citations.some((c) => c.item === sel.item && c.text === sel.text),
+      word: wordBox.word,
+      refused: wordBox.refused,
+      hits: xrefList.count,
+      primerCost: readingMin(PRIMER),
+      blanksToday: blanksToday(),
+    });
+  });
+  // Day 1 learned: the card does not come back on a later run.
+  let lastStep: string | null = null;
+  $effect(() => {
+    if (!step && lastStep) setCardDown(true);
+    // The card says "the box": it has to be on screen when it does.
+    if (step?.id === 'prepare' && lastStep !== 'prepare') untrack(() => bringIntoView(forgeTarget()));
+    lastStep = step?.id ?? null;
+  });
+  const point = $derived(step && !card.down && ui.mode === 'amber' ? step.point : null);
+
+  /** A command left on the line for the player to finish (the card's `xref …`). */
+  function fillLine(text: string) {
+    command = text;
+    cmdEl?.focus();
+  }
+
+  // The bar under the line. A click runs the verb, or leaves it on the line to be finished.
+  const LEGEND: [verb: string, what: string, how: string][] = [
+    ['next', 'blank', 'run'],
+    ['prepare', 'it', 'run'],
+    ['xref', 'words to search', 'xref '],
+    ['open', 'record', 'open '],
+    ['docket', 'blanks left', 'run'],
+    ['mail', '', 'run'],
+    ['end', 'shift', 'end'],
+    ['help', '', 'run'],
+  ];
+
+  /** Typed into the WORD box but plainly meant for the line: `open REF-05`, `help`. */
+  const LINE_ALONE = ['help', 'next', 'docket', 'mail', 'ls', 'status'];
+  const LINE_WITH = ['open', 'xref', 'diff', 'man', ...LINE_ALONE];
+  function isCommandLine(text: string): boolean {
+    const [verb, ...rest] = text.trim().toLowerCase().split(/\s+/);
+    return rest.length ? LINE_WITH.includes(verb) : LINE_ALONE.includes(verb);
+  }
 
   // The command line takes the keyboard the moment the terminal mounts (playtest
   // 2026-12: the boot screen says this terminal takes typed commands and points at
@@ -104,14 +185,16 @@
     cmdEl?.focus();
   });
   // …and takes it back when a pane that borrowed it closes: the WORD box after a
-  // commit or a cancel, the overlay after a dismissal. Without this the line the
+  // commit or a cancel, the PREPARE button (the next act is a search, and typed off the
+  // line its letters fire the single-key hotkeys — playtest 2026-12-21), the overlay after a dismissal. Without this the line the
   // player types next lands on nothing again.
   let hadPrepare = false;
   let lastMode = ui.mode;
   $effect(() => {
     const preparing = !!prepare.ref;
     const mode = ui.mode;
-    if ((hadPrepare && !preparing && mode === 'amber') || (lastMode !== 'amber' && mode === 'amber')) cmdEl?.focus();
+    if (lastMode !== 'amber' && mode === 'amber') untrack(() => (command += takeTypedUnder()));
+    if ((hadPrepare !== preparing && mode === 'amber') || (lastMode !== 'amber' && mode === 'amber')) cmdEl?.focus();
     hadPrepare = preparing;
     lastMode = mode;
   });
@@ -178,7 +261,8 @@
       }
       captureSelection(hit.item, hit.snippet); // exact rendered prose (P3-9) — forgeable as-is
       forgeCitation(); // dedups; auto-selects toward a prepared field
-      log(`XREF [${idx + 1}] — ${hit.item}:${hit.line} on screen, span staked.`, 'system');
+      revealSpan(hit.item, hit.snippet);
+      log(`XREF [${idx + 1}] — ${hit.item}:${hit.line} on screen, line cited.`, 'system');
       return;
     }
     // `xref +` — the rest of a folded listing (the list used to stop at twelve with
@@ -188,15 +272,22 @@
       else printXrefPage();
       return;
     }
+    if (!spend(SEARCH_MIN)) {
+      log(`xref: ${AFTER_HOURS}`, 'reject');
+      return;
+    }
     const hits = concordance(a);
     xrefHits = hits;
+    xrefList.count = hits.length;
     xrefShown = 0;
     if (hits.length === 0) {
       log(`XREF "${a}" — 0 occurrences in reachable records.`, 'system');
+      announceClock();
       return;
     }
-    log(`XREF "${a}" — ${hits.length} occurrence(s). \`xref <n>\` opens hit n and stakes its span:`, 'system');
+    log(`XREF "${a}" — ${hits.length} occurrence(s). \`xref <n>\` opens hit n and cites its line:`, 'system');
     printXrefPage();
+    announceClock();
   }
 
   // ── Mail / notes / the shift end (v3 Phase 1) ─────────────────────────────
@@ -252,6 +343,7 @@
     const a = arg.trim();
     if (!a) {
       for (const l of notesLines()) log(l, 'system');
+      notesWanted(); // an empty pad, and something else kept yesterday's
       return;
     }
     // A note is written ON the record that is open — it shows in that record's
@@ -268,10 +360,27 @@
   // Judged at commit, not here.
   function runForge() {
     if (!currentSelection()) {
-      log('forge: no text selected. select the span where the word stands in a record.', 'reject');
+      log('cite: nothing selected. double-click the word in a record first.', 'reject');
       return;
     }
     forgeCitation();
+  }
+
+  // `prepare` — the PREPARE button as a typed verb. It was the one step of the citation
+  // loop with no key (playtests 2 and 3); INITIATE is ENTER in the WORD box.
+  function runPrepare() {
+    const ref = forgeTarget();
+    if (!ref) {
+      log('prepare: no field held. `next` steps to an outstanding one.', 'reject');
+      return;
+    }
+    const no = prepareRefusal(ref);
+    if (no) {
+      log(`prepare: ${spanLabel(ref)} — ${no}`, 'reject');
+      return;
+    }
+    if (prepare.ref !== ref) beginPrepare(ref);
+    log(`PREPARED — ${spanLabel(ref)}. cite the word in another record, type it in the WORD box, ENTER.`, 'system');
   }
 
   // Open a record by `open <arg>`. The keyboard traversal verb (the playtest fix —
@@ -338,9 +447,16 @@
       }
       ids.push(id);
     }
+    // Comparing two records is reading them both.
+    if (!spend(ids[0] === ids[1] ? readingMin(ids[0]) : readingMin(ids[0]) + readingMin(ids[1]))) {
+      log(`diff: ${AFTER_HOURS}`, 'reject');
+      return;
+    }
+    ids.forEach(markFileRead);
     // Operands validated above, so diffRecords cannot throw here.
     diffView = { a: ids[0], b: ids[1], rows: diffRecords(ids[0], ids[1]) };
     log(`DIFF ${ids[0]} · ${ids[1]} on screen — differences marked. ESC or any navigation returns to the record.`, 'system');
+    announceClock();
   }
 
   // ── Command recall and completion (sprint A) ──────────────────────────────
@@ -442,6 +558,9 @@
         for (const line of page) log(line, 'system');
         break;
       }
+      case 'clock':
+        log(`${clockTime()} — ${shiftOver() ? AFTER_HOURS.replace('1600. ', '') : `${SHIFT_MIN - session.minutes} min left in the shift. man clock lists what takes time.`}`, 'system');
+        break;
       case 'status':
         for (const line of statusLines()) log(line, 'system');
         break;
@@ -464,9 +583,14 @@
       }
       case 'notes':
         for (const line of notesLines()) log(line, 'system');
+        notesWanted();
         break;
       case 'verify':
         for (const line of verifyLines()) log(line, 'system');
+        break;
+      case 'prepare':
+      case 'p':
+        runPrepare();
         break;
       case 'cite':
       case 'forge':
@@ -486,6 +610,7 @@
       case 'end':
       case 'eod':
         xrefShown = 0;
+        xrefList.count = 0;
         xrefHits = []; // the hit list is work-product — it does not survive the turnover
         endShift();
         break;
@@ -503,16 +628,21 @@
         // rule (P3-8/P3-11): no AMBER string names the intruder — its verb still
         // dispatches below, undocumented (AMBER has no record of it); the violet
         // button is the entity's own chrome and carries its own discoverability.
-        log('COMMANDS — open <n|record> · next [doc] · cite · xref <word|n> · diff <a> <b> · ls [batch|shelf] · docket [record] · status · log [field] · verify · mail [n] · note [text] · notes · end · prov · man [cmd] · help', 'system');
-        log('  man <cmd> holds the page for each command. bare man lists the pages on file.', 'system');
-        log('  xref lists every reachable record carrying a word; xref <n> opens hit n and stakes its span. diff renders two records side by side.', 'system');
-        log('  ls lists the holdings. docket is the worksheet of fields. status reports the day. log is the reconstruction ledger; log <field> prints its slip. verify is transmittal QC.', 'system');
-        log('LINE — ↑ ↓ recall typed lines · TAB completes a command or a listed designation · ENTER on an empty line stakes selected text', 'system');
-        log('KEYS — j/k step field · [ / ] step record · n next outstanding field · c forge citation', 'system');
-        log('To restore a field: PREPARE UNREDACTION on it, then read anywhere and forge citations — the prepared field is pinned and cannot be knocked loose by browsing. Select which citations ground it, type the word, INITIATE. AMBER judges at commit. A cited commit costs nothing.', 'system');
+        log('TO RESTORE A WORD', 'system');
+        log('  1  next              go to a blank', 'system');
+        log('  2  prepare           mark it as the one you are working on', 'system');
+        log('  3  xref <words>      search the other records. 10 min. xref 2 opens the second hit and cites its line', 'system');
+        log('     open <record>     or read one: open REF-01. ls lists them with their reading times', 'system');
+        log('  4  double-click the word in the record and press ENTER to cite it, if xref did not', 'system');
+        log('  5  type the word in the WORD box, ENTER. a wrong word takes 30 min', 'system');
+        log('ALSO — docket (blanks left) · mail · clock · note <text> · end (close the shift)', 'system');
+        log('MORE — ls · diff · status · log · notes · verify · prov. man <command> explains any of them.', 'system');
         break;
       default:
-        log(`E00 — unrecognized command "${cmd}". type help.`, 'reject');
+        if (prepare.ref && !rest.length) {
+          // The missing word, typed on the wrong line (four of six new players).
+          log(`E00 — "${cmd}" is not a command. the missing word goes in the WORD box.`, 'reject');
+        } else log(`E00 — unrecognized command "${cmd}". type help.`, 'reject');
     }
     command = '';
   }
@@ -523,8 +653,15 @@
     const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA');
     if (typing) return;
     if (runEnded()) return; // an ending is on screen — the hotkeys are over too
+    const chord = e.ctrlKey || e.metaKey || e.altKey; // Ctrl+C is a copy, not a cite
+    if (ui.mode !== 'amber') {
+      // the overlay is up: it has the keyboard. A focused button keeps its ENTER and space.
+      if (!chord && !(t?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' '))) typeUnderOverlay(e.key);
+      return;
+    }
+    if (chord) return;
     // `/` or `:` puts the keyboard back on the command line from anywhere.
-    if ((e.key === '/' || e.key === ':') && !e.ctrlKey && !e.metaKey && !e.altKey && ui.mode === 'amber') {
+    if (e.key === '/' || e.key === ':') {
       e.preventDefault();
       cmdEl?.focus();
       return;
@@ -535,6 +672,18 @@
       e.preventDefault();
       mailView = null;
       diffView = null;
+      return;
+    }
+    if (e.key === 'Shift') return; // half of a key, not a key
+    const route = routeKey(e.key);
+    if (route.to === 'swallow') {
+      e.preventDefault();
+      return;
+    }
+    if (route.to === 'line') {
+      e.preventDefault();
+      command += (route.lead ?? '') + e.key;
+      cmdEl?.focus();
       return;
     }
     switch (e.key) {
@@ -556,11 +705,18 @@
         if (t?.tagName !== 'BUTTON' && currentSelection()) { e.preventDefault(); runForge(); }
         break;
       case 'Tab':
+        if (!session.quippyMet) break; // nothing there to call yet
         e.preventDefault(); summonQuippy(); break;
       default:
         break;
     }
   }
+
+  // A message or a diff opens at its top, whatever the record behind it was scrolled to.
+  let regionEl = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if ((mailView || diffView) && regionEl) regionEl.scrollTop = 0;
+  });
 
   // Keep the log scrolled to the newest line.
   let logEl = $state<HTMLDivElement | null>(null);
@@ -572,28 +728,30 @@
 
 <svelte:window onkeydown={onKey} />
 
-<section class="amber crt-scan corrupt-{corruptBand}" style="--corrupt: {corrupt}">
+<section class="amber crt-scan corrupt-{corruptBand}" data-point={point} style="--corrupt: {corrupt}">
   <header class="amber-bar mod" style="--d: 0s">
     <span class="sys">▌AMBER · ARCHIVE MANAGEMENT &amp; BATCH ENTRY RESOURCE</span>
-    <span class="day" title="the 0400 consignment day — 1600 is the erasure">DAY {session.day}</span>
+    <span class="day" class:late={session.minutes >= SHIFT_MIN - LAST_HOUR_MIN} title="station time. the shift closes at 1600 (man clock)">DAY {session.day} · {clockTime()}</span>
     <!-- The tally counts the restoration target — the records scheduled for
          transmittal — so it agrees with `verify` and with the ending's "n of n".
          It used to count the self-file's fields too (28 against the ending's 23,
          playtest 2026-12), a total no honest shift can reach. -->
-    <span class="prog" title="fields in records scheduled for transmittal (see verify)">{target.restored}/{target.total} RESTORED · {target.redacted} REDACTED{target.contradictions ? ` · ${target.contradictions} STRUCK` : ''}</span>
+    <span class="prog" title="fields in records scheduled for transmittal (see verify)">{target.restored}/{target.total} RESTORED · {blanksToday()} BLANK TODAY{target.contradictions ? ` · ${target.contradictions} STRUCK` : ''}</span>
     <!-- The reliance counter in AMBER's own vocabulary (P3-6/P3-11): entries with no
          citation on file. AMBER has no record of what filled them — the ledger's
          missing paperwork, tallied. The violet tint keeps the visual association. -->
-    <span class="via" class:tainted={board.viaQuippy > 0} title="fields restored with no citation on file (a clean transmittal record has zero)">
-      UNCITED {board.viaQuippy}
-    </span>
+    {#if board.viaQuippy > 0}
+      <span class="via tainted" title="fields restored with no citation on file (a clean transmittal record has zero)">
+        UNCITED {board.viaQuippy}
+      </span>
+    {/if}
   </header>
 
   <div class="amber-grid">
     <div class="main">
       <!-- The document pane: at most half the page (playtest fix — it was crowding
            out the Concordance). Everything the player READS lives here. -->
-      <div class="file-region mod" style="--d: 0.3s">
+      <div class="file-region mod" style="--d: 0.3s" bind:this={regionEl}>
         {#if mailView}
           <!-- A message reads full-pane, in document register — the log is for status
                lines, not prose (Phase 2 playtest fix). -->
@@ -604,7 +762,7 @@
               <span class="mail-day">DAY {mailView.day}</span>
             </div>
             <p class="mail-subj">{mailView.subject}</p>
-            <div class="mail-body">{mailView.body}</div>
+            <div class="mail-body">{mailText(mailView.body)}</div>
             <p class="mail-foot">ESC or any navigation returns to the record.</p>
           </section>
         {:else if diffView}
@@ -642,15 +800,18 @@
          given equal weight to the document rather than squeezed into a narrow rail
          (playtest fix). -->
     <aside class="side">
+      {#if step}
+        <DeskCard {step} down={card.down} run={runCommand} fill={fillLine} />
+      {/if}
       <div class="lookup-region mod" style="--d: 0.6s">
-        <AmberLookup />
+        <AmberLookup isCommand={isCommandLine} {runCommand} onLeaveWord={() => cmdEl?.focus()} />
       </div>
 
       <div class="actions mod" style="--d: 0.9s">
         {#if prepare.ref}
-          <span class="hint">prepared: {spanLabel(prepare.ref)}</span>
+          <span class="hint">working on: {spanLabel(prepare.ref)}</span>
         {:else}
-          <span class="hint">field held: {forgeTarget() ? spanLabel(forgeTarget()!) : '—'}</span>
+          <span class="hint">current field: {forgeTarget() ? spanLabel(forgeTarget()!) : '—'}</span>
         {/if}
       </div>
     </aside>
@@ -661,7 +822,7 @@
        the output module read as disconnected from the CLI it belongs to). The legend
        attaches beneath as part of the same block. -->
   <div class="console">
-    <div class="log mod" style="--d: 1.2s" bind:this={logEl}>
+    <div class="log mod" class:beside={session.quippyMet} style="--d: 1.2s" bind:this={logEl}>
       {#each terminal.lines as l (l.id)}
         <div class="log-line {l.tone}">{l.text}</div>
       {/each}
@@ -676,7 +837,9 @@
         type="text"
         spellcheck="false"
         autocomplete="off"
-        placeholder="type a command — open · next · cite · xref · docket · man · help"
+        placeholder={lineHasKeys ? 'type a command, then ENTER' : 'click here or press / to type a command'}
+        onfocus={() => (lineHasKeys = true)}
+        onblur={() => (lineHasKeys = false)}
         bind:value={command}
         bind:this={cmdEl}
         onkeydown={(e) => {
@@ -697,25 +860,23 @@
           } else if (e.key === 'Escape' && !command && ui.mode === 'amber') cmdEl?.blur();
         }}
       />
-      <button class="quippy-btn" type="button" onclick={summonQuippy} title="summon Quippy (Tab)">
-        ◇ Quippy
-      </button>
+      <!-- Not there until it has introduced itself: two of six new players took its fill
+           for the way to play before they had restored a word themselves (2026-12-22). -->
+      {#if session.quippyMet}
+        <button class="quippy-btn" type="button" onclick={summonQuippy} title="summon Quippy (Tab)">
+          ◇ Quippy
+        </button>
+      {/if}
     </div>
 
     <!-- Persistent command legend — AMBER is keyboard-operated, so the verbs are
          always on screen (the playtest fix: the player should never forget the CLI
          exists). Compact; `help` expands the full list in the log. -->
     <div class="cmd-legend mod" style="--d: 1.8s" aria-label="AMBER commands">
-      <span class="leg"><b>open</b> <i>n</i></span>
-      <span class="leg"><b>next</b> <i>[doc]</i></span>
-      <span class="leg"><b>cite</b></span>
-      <span class="leg"><b>xref</b> <i>w</i></span>
-      <span class="leg"><b>diff</b> <i>a b</i></span>
-      <span class="leg"><b>docket</b></span>
-      <span class="leg"><b>man</b></span>
-      <span class="leg"><b>mail</b></span>
-      <span class="leg"><b>help</b></span>
-      <span class="leg keys"><i>↑</i> recall · <i>tab</i> complete · keys (off the line — <i>esc</i>): <i>j/k</i> field · <i>[ ]</i> record · <i>n</i> next field · <i>c</i> cite · <i>/</i> back to the line</span>
+      {#each LEGEND as [verb, what, how] (verb)}
+        <button type="button" class="leg" tabindex="-1" onclick={() => (how === 'run' ? runCommand(verb) : fillLine(how))}><b>{verb}</b> <i>{what}</i></button>
+      {/each}
+      <span class="leg keys"><i>↑</i> last command · <i>tab</i> complete</span>
     </div>
   </div>
 </section>
@@ -934,6 +1095,7 @@
   }
   .amber-bar .sys { color: var(--amber-fg); }
   .amber-bar .day { color: var(--amber-green); border: 1px solid var(--amber-edge); padding: 0 0.4ch; border-radius: 1px; }
+  .amber-bar .day.late { color: var(--amber-red); border-color: var(--amber-red); }
   .amber-bar .prog { margin-left: auto; color: var(--amber-fg-dim); }
   .amber-bar .via {
     color: var(--amber-fg-faint);
@@ -995,6 +1157,10 @@
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    /* A column, so the panel inside can shrink to fit and scroll its own evidence list
+       while the target field and the commit controls stay put. */
+    display: flex;
+    flex-direction: column;
   }
 
   .actions { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.3rem; }
@@ -1042,7 +1208,9 @@
     flex-direction: column;
     gap: 0.08rem;
   }
-  .log-line { overflow-wrap: anywhere; }
+  /* Once the mascot sits at the corner, lines wrap short of it instead of under it. */
+  .log.beside { padding-right: 9rem; }
+  .log-line { overflow-wrap: anywhere; white-space: pre-wrap; }
   .log-line.system { color: var(--amber-fg-dim); }
   .log-line.echo { color: var(--amber-fg); }
   .log-line.ok { color: var(--amber-green); }
@@ -1090,10 +1258,27 @@
     letter-spacing: 0.03em;
     color: var(--amber-fg-faint);
   }
-  .cmd-legend .leg { color: var(--amber-fg-dim); }
+  .cmd-legend .leg { color: var(--amber-fg-dim); background: none; border: 0; padding: 0; font: inherit; }
+  .cmd-legend button.leg { cursor: pointer; }
+  .cmd-legend button.leg:hover b { text-decoration: underline; }
   .cmd-legend .leg b { color: var(--amber-green); font-weight: 400; }
   .cmd-legend .leg i { color: var(--amber-fg-faint); font-style: normal; }
   .cmd-legend .leg.keys { margin-left: auto; color: var(--amber-fg-faint); }
+  /* Where Redding's card is pointing. */
+  .amber[data-point='prepare'] :global(.prepare-btn),
+  .amber[data-point='cite'] :global(.forge-btn),
+  .amber[data-point='word'] :global(.word-box input),
+  .amber[data-point='initiate'] :global(.commit) {
+    outline: 2px solid #e6dcbd;
+    outline-offset: 2px;
+    animation: point-at 1.3s ease-in-out infinite;
+  }
+  /* No animation on the line: it would replay the module's power-on and blank it. */
+  .amber[data-point='line'] .cmd { outline: 2px solid #e6dcbd; outline-offset: -2px; }
+  @keyframes point-at { 50% { outline-color: rgba(230, 220, 189, 0.25); } }
+  @media (prefers-reduced-motion: reduce) {
+    .amber[data-point] :global(.lookup *) { animation: none; }
+  }
   .quippy-btn {
     flex: 0 0 auto;
     background: #0e0a14;

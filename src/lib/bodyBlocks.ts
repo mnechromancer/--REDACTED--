@@ -20,7 +20,8 @@ export type Block =
   | { kind: 'h1'; runs: InlineRun[] }
   | { kind: 'h2'; runs: InlineRun[] }
   | { kind: 'object-class'; runs: InlineRun[] }
-  | { kind: 'margin'; runs: InlineRun[] } // a `> ` blockquote — a margin note (gutter)
+  | { kind: 'margin'; inlines: Inline[] } // a `> ` blockquote — a margin note (gutter)
+  | { kind: 'callout'; callout: string; title: InlineRun[]; inlines: Inline[] } // `> [!type] title` — set-off record text
   | { kind: 'para'; inlines: Inline[] }
   | { kind: 'item'; marker: string; inlines: Inline[] }; // a `- ` / `1. ` list line
 
@@ -28,7 +29,9 @@ export type Block =
 type Raw = { kind: 'text'; text: string } | { kind: 'anchor'; id: string } | { kind: 'wikilink'; target: string };
 
 /** `- text` or `12. text` at a line start — a manifest/enumeration line of its own. */
-const LIST_LINE = /^(-|\d+\.)\s+(.*)$/;
+// Two digits at most: a year that wraps to a line start ("each year since / 1969. Each…")
+// is prose, not item 1969 (playtest 2026-12-21).
+const LIST_LINE = /^(-|\d{1,2}\.)\s+(.*)$/;
 
 function isHeaderLine(line: string): Block | null {
   if (line.startsWith('## ')) return { kind: 'h2', runs: inlineRuns(line.slice(3)) };
@@ -38,17 +41,19 @@ function isHeaderLine(line: string): Block | null {
 }
 
 /**
- * A `> ` blockquote line is a MARGIN NOTE (Phase 3 — reset_amber_v2.md §2.2): the
- * post's marginalia render in an actual gutter, not inline. Handled before plain prose
- * so the marker is consumed. Slots/wikilinks inside a margin note are not supported
- * (marginalia are commentary, not redacted record fields); the line is styled text.
+ * A `> ` blockquote is a MARGIN NOTE (Phase 3 — reset_amber_v2.md §2.2): Halloran's
+ * marginalia render in an actual gutter, not inline. A blockquote that opens with an
+ * Obsidian callout marker (`> [!quote]`, `> [!warning] Title`) is the RECORD's own text
+ * set off from the prose — a quoted extract, an official notice — and stays in the main
+ * column (playtest 2026-12-21: 302's 1961 inventory extract carried Halloran's name).
+ * Slots and wikilinks work inside both. Returns the line's text after the `>`.
  */
-function isMarginLine(line: string): Block | null {
-  // An Obsidian callout marker (`> [!warning] Title`) is authoring chrome, not text.
-  if (line.startsWith('> ')) return { kind: 'margin', runs: inlineRuns(line.slice(2).replace(/^\[![a-z]+\]\s*/i, '')) };
-  if (line === '>') return { kind: 'margin', runs: [] };
-  return null;
+function quoteLine(line: string): string | null {
+  if (line === '>') return '';
+  return line.startsWith('> ') ? line.slice(2) : null;
 }
+
+const CALLOUT = /^\[!([a-z]+)\]\s*/i;
 
 /**
  * Build block structure from the flat segment list. Text segments are split on
@@ -71,6 +76,8 @@ export function bodyBlocks(segments: BodySegment[]): Block[] {
   const blocks: Block[] = [];
   let cur: Raw[] = [];
   let marker: string | null = null;
+  /** The open `>` block, if any: a margin note (callout null) or a callout. */
+  let quote: { callout: string | null; title: string } | null = null;
 
   const pushText = (text: string) => {
     if (!text) return;
@@ -96,7 +103,7 @@ export function bodyBlocks(segments: BodySegment[]): Block[] {
       if (last.text) break;
       cur.pop();
     }
-    if (cur.length > 0) {
+    if (cur.length > 0 || quote?.title) {
       const plan = markerPlan(cur.flatMap((r) => (r.kind === 'text' ? [r.text] : [])));
       const state = { bold: false, italic: false };
       const inlines: Inline[] = [];
@@ -108,12 +115,22 @@ export function bodyBlocks(segments: BodySegment[]): Block[] {
         const runs = styledRuns(r.text, state, plan);
         if (runs.length > 0) inlines.push({ kind: 'runs', runs });
       }
-      if (inlines.length > 0) {
+      const last = blocks[blocks.length - 1];
+      if (quote && quote.callout !== null) {
+        const title = quote.title ? inlineRuns(quote.title) : [];
+        blocks.push({ kind: 'callout', callout: quote.callout, title, inlines });
+      } else if (quote && last?.kind === 'margin') {
+        // Notes with only a blank line between them share one gutter card.
+        last.inlines.push({ kind: 'runs', runs: [{ text: ' ', bold: false }] }, ...inlines);
+      } else if (quote) {
+        blocks.push({ kind: 'margin', inlines });
+      } else if (inlines.length > 0) {
         blocks.push(marker !== null ? { kind: 'item', marker, inlines } : { kind: 'para', inlines });
       }
     }
     cur = [];
     marker = null;
+    quote = null;
   };
 
   segments.forEach((seg, s) => {
@@ -153,18 +170,20 @@ export function bodyBlocks(segments: BodySegment[]): Block[] {
           blocks.push(header);
           continue;
         }
-        const margin = isMarginLine(trimmed);
-        if (margin) {
-          flush();
-          // Merge a run of consecutive `>` lines into one margin note (one gutter card).
-          const last = blocks[blocks.length - 1];
-          if (last && last.kind === 'margin' && margin.kind === 'margin') {
-            last.runs.push({ text: ' ', bold: false }, ...margin.runs);
-          } else {
-            blocks.push(margin);
+        const quoted = quoteLine(trimmed);
+        if (quoted !== null) {
+          const callout = CALLOUT.exec(quoted);
+          if (!quote || callout) {
+            flush();
+            quote = { callout: callout ? callout[1].toLowerCase() : null, title: callout ? quoted.slice(callout[0].length) : '' };
+          } else if (cur.length > 0) {
+            pushText(' '); // the next line of the same note — a soft join
           }
+          // Keep the space between a word and the slot or link that follows it.
+          if (!callout) pushText(atLineEnd ? quoted : quoted + line.slice(line.trimEnd().length));
           continue;
         }
+        if (quote) flush(); // the first unquoted line ends the note
         const item = LIST_LINE.exec(trimmed);
         if (item) {
           flush();

@@ -25,12 +25,14 @@ import {
   corpus,
   overlay,
   quippyTouched,
+  offBoard,
   anchorOf,
   isReachable,
   recomputeExposure,
   evaluateBreaches,
 } from './game.svelte.ts';
 import { session } from './session.svelte.ts';
+import { SHIFT_MIN } from './clock.ts';
 import { readMailIds, restoreMailRead } from './mail.svelte.ts';
 import {
   ui,
@@ -53,12 +55,19 @@ export interface Snapshot {
   savedAt: number;
   session: {
     day: number;
+    minutes?: number;
+    read?: string[];
     quippyMet: boolean;
     quippyMetDay: number | null;
     notes: string[];
     noteAt: (string | null)[];
     transmitted: boolean;
+    kept?: { day: number; notes: string[]; noteAt: (string | null)[] } | null;
+    keptOfferedDay?: number;
+    tally?: { refused: Record<string, number>; sentAway: number; firstSentAwayDay: number | null; touchesSeen: number };
   };
+  /** exposure from assists that filled no field (game.offBoard) */
+  offBoard?: number;
   overlay: Record<string, OverlayEntry>;
   touched: string[];
   mailRead: string[];
@@ -78,12 +87,18 @@ export function snapshot(): Snapshot {
     savedAt: Date.now(),
     session: {
       day: session.day,
+      minutes: session.minutes,
+      read: [...session.read],
       quippyMet: session.quippyMet,
       quippyMetDay: session.quippyMetDay,
       notes: [...session.notes],
       noteAt: [...session.noteAt],
       transmitted: session.transmitted,
+      kept: session.kept ? plain(session.kept) : null,
+      keptOfferedDay: session.keptOfferedDay,
+      tally: plain(session.tally),
     },
+    offBoard: offBoard.exposure,
     overlay: plain(overlay),
     touched: [...quippyTouched],
     mailRead: readMailIds(),
@@ -116,7 +131,10 @@ const TONES: readonly LogTone[] = ['system', 'ok', 'reject', 'echo'];
 function citation(c: unknown): ForgedCitation | null {
   const x = c as Partial<ForgedCitation> | null;
   if (!x || typeof x.item !== 'string' || typeof x.text !== 'string' || !corpus[x.item]) return null;
-  return { item: x.item, text: x.text };
+  const out: ForgedCitation = { item: x.item, text: x.text };
+  if (x.used === true) out.used = true;
+  if (x.loose === true) out.loose = true;
+  return out;
 }
 
 /**
@@ -130,6 +148,10 @@ export function restore(s: Snapshot): boolean {
   if (!(day >= 1)) return false;
 
   session.day = day;
+  // A save from before the clock resumes at 0400 of its day.
+  const min = s.session.minutes;
+  session.minutes = typeof min === 'number' && min > 0 ? Math.min(Math.floor(min), SHIFT_MIN) : 0;
+  session.read = (s.session.read ?? []).filter((x) => typeof x === 'string' && !!corpus[x]);
   session.quippyMet = !!s.session.quippyMet;
   session.quippyMetDay = typeof s.session.quippyMetDay === 'number' ? s.session.quippyMetDay : null;
   session.transmitted = !!s.session.transmitted;
@@ -166,6 +188,28 @@ export function restore(s: Snapshot): boolean {
   // counts — the help happened. (Kept verbatim; endState reads only the size.)
   quippyTouched.clear();
   for (const r of s.touched ?? []) if (typeof r === 'string') quippyTouched.add(r);
+  offBoard.exposure = typeof s.offBoard === 'number' && s.offBoard > 0 ? s.offBoard : 0;
+  const k = s.session.kept;
+  session.kept =
+    k && typeof k.day === 'number' && Array.isArray(k.notes)
+      ? {
+          day: k.day,
+          notes: k.notes.filter((n): n is string => typeof n === 'string'),
+          noteAt: k.notes.map((_, i) => (typeof k.noteAt?.[i] === 'string' && corpus[k.noteAt[i] as string] ? k.noteAt[i] : null)),
+        }
+      : null;
+  session.keptOfferedDay = typeof s.session.keptOfferedDay === 'number' ? s.session.keptOfferedDay : 0;
+  const ty = s.session.tally;
+  const refused: Record<string, number> = {};
+  if (ty && typeof ty.refused === 'object' && ty.refused) {
+    for (const [r, n] of Object.entries(ty.refused)) if (typeof n === 'number' && n > 0) refused[r] = n;
+  }
+  session.tally = {
+    refused,
+    sentAway: typeof ty?.sentAway === 'number' ? ty.sentAway : 0,
+    firstSentAwayDay: typeof ty?.firstSentAwayDay === 'number' ? ty.firstSentAwayDay : null,
+    touchesSeen: typeof ty?.touchesSeen === 'number' ? ty.touchesSeen : quippyTouched.size,
+  };
   recomputeExposure();
   evaluateBreaches();
 

@@ -1,6 +1,6 @@
 // AMBER's self-documentation — `man <cmd>` (v3 Phase 3, sprint 03 story S3).
 // Copy as data: pages are printed verbatim to the terminal log, one array entry
-// per line. This is the ONLY tutorial voice in the game, so every line here is
+// per line. With Redding's card (card.ts) this teaches the game, so every line here is
 // documentation the player will trust with their run: mechanics stated must be
 // mechanics true (register contract, spec_game.md §5.1).
 //
@@ -25,22 +25,30 @@ export const MAN: Record<string, string[]> = {
   next: [
     'USAGE: next | next doc',
     "next moves to this record's next outstanding field.",
+    'when the record has none, it opens the next scheduled record that does.',
     'next doc cycles to the next record. the ] and [ keys do the same.',
     'alias: n.',
   ],
+  prepare: [
+    'USAGE: prepare',
+    'marks the current field as the one being restored. it stays marked while other records are open.',
+    'citations made while a field is prepared count toward it.',
+    'type the word in the WORD box. ENTER there initiates. ESC returns to the command line.',
+    'alias: p.',
+  ],
   cite: [
     'USAGE: cite',
-    'stakes the current pane selection into the citation workspace.',
-    'to select: drag across prose in the open record with the pointer.',
+    'cites the text selected in the open record.',
+    'to select: double-click a word, or drag across a line.',
     'then: ENTER (on an empty command line, or off the line), or the c key, or type cite.',
-    'costs nothing. needs no target: read any record, stake what stands in it.',
-    'a staked span is judged only at commit — PREPARE the field, then INITIATE.',
+    'takes no time. a line may be cited before the field it is for is prepared.',
+    'a citation is judged only at commit — PREPARE the field, then INITIATE.',
     'aliases: forge, c.',
   ],
   xref: [
     'USAGE: xref <word> | xref <n> | xref +',
     'the concordance. lists every reachable record whose readable text carries <word>.',
-    'hits are numbered. xref <n> opens hit n and stakes its span into the workspace.',
+    'hits are numbered. xref <n> opens hit n and cites its line.',
     'a long listing folds after twelve hits. xref + lists the next twelve.',
     'it finds occurrences of a word the operator supplies. it proposes nothing.',
     "coverage grows as reconstruction proceeds: a restored field's text is readable text.",
@@ -49,6 +57,7 @@ export const MAN: Record<string, string[]> = {
   diff: [
     'USAGE: diff <a> <b>',
     'renders two records side by side, differences marked.',
+    'a record not yet read this shift takes its reading time (man clock).',
     'withheld fields compare as withheld; a comparison discloses nothing withheld.',
   ],
   ls: [
@@ -100,10 +109,18 @@ export const MAN: Record<string, string[]> = {
     'lists the scratchpad, each line beside the record it was written on.',
     'a record carrying notes shows them in its margin until 16:00.',
   ],
+  clock: [
+    'USAGE: clock',
+    'prints the station time. a shift runs 0400 to 1600, and work takes time.',
+    'opening a record takes its reading time, once a shift. ls lists it. reopening is free.',
+    'xref <word> takes 10 minutes. a refused commit takes 30. a cited commit takes none.',
+    'at 1600 the terminal takes no further work. end closes the shift.',
+    'outstanding fields carry over to the next day. reading does not.',
+  ],
   end: [
     'USAGE: end',
     'runs the 16:00 turnover. transmitted reconstructions survive; nothing else does.',
-    'the next consignment mounts at 04:00.',
+    'the next consignment mounts at 04:00. outstanding fields carry over.',
     'alias: eod.',
   ],
   prov: [
@@ -130,6 +147,7 @@ export const MAN: Record<string, string[]> = {
 export const MAN_ALIASES: Record<string, string> = {
   o: 'open',
   n: 'next',
+  p: 'prepare',
   c: 'cite',
   forge: 'cite',
   m: 'mail',
