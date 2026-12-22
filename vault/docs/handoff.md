@@ -43,36 +43,20 @@ well enough to read them yourself, and you starve it.*
 - **Authoring plugin:** `plugins/site41b-authoring/` — build validator + Claude wiki
   generator; `npm run plugin:install`.
 
-## 4. Where we are (2026-07-06)
+## 4. Where we are (2026-12-21)
 
-- **Built and green (169 tests):** the engine — single-word slots, forged citations,
-  teaching/inference grounding, propagation, exposure, lures, permanent Quippy taint,
-  breaches, the no-Quippy ending; 80s AMBER register; the v3 frame (Phase 1): collections,
-  day-gated reachability, the 16:00 transmittal turnover, `note`, `mail`, first contact on
-  the first honest commit; **and the v3 opening (Phase 2):** the shipping corpus — the
-  Site-81C reference shelf (`REF-01…06`) and the day-1 batch (`SCP-41B-101…104`, truths
-  ramped class → name → term of art → procedure, each grounded in one shelf volume), the
-  self-file re-authored to ride the batch ("title withheld" on the cover slip's manifest),
-  boot/login in the receiving-station voice, day-1 mail pointing at the slip and the
-  shelf, and the v2 corpus (001–009) retired.
-- **Playtest-hardened (2026-07-06, first live pass):** the **citation workspace** (forging
-  is target-free; evidence-first play works) + the pinned **PREPARE/INITIATE
-  UNREDACTION** verb; case-insensitive word commit (canonical casing stored); the
-  one-screen terminal (document ≤ half page, log+prompt fused console, amber scrollbars);
-  sequential module power-on; Quippy's forced-entry glitch; mail read full-pane; MOUNT
-  listing + `next doc`. Full record: decisions log §"Phase 2 follow-up" and §"Phase 2
-  playtest hardening".
-- **Deployed:** GitHub Pages via Actions on every push to `main` —
-  `.github/workflows/deploy.yml` rebuilds the corpus from the vault and gates the publish
-  on the test suite; `vite.config.ts` derives `base` in CI. The live build is the current
-  test surface (note: truths ship in the client bundle — accepted for the prototype).
-- **v3 Phases 0–2 done** — records in `planning/amber_build_decisions.md` §"v3",
-  §"Phase 1", §"Phase 2". Content decisions of record: the receiving site is **Site-81C**;
-  the batch arrives on tape at 0400; receiving cast P. Redding (supervisor) + L. Ferro
-  (opposite shift, reserved) — `site_41b.md` §1.1/§4.2.
-- **Next: Phase 3 — the OS.** `ls`/`man`/`status`/`log`, the concordance (`xref`/`grep`
-  over reachable unredacted text, forgeable hit spans), `diff`, the `verify` transmittal-QC
-  skin. Design: `reset_v3_intake.md` §3; phase list: `spec_game.md` §8.
+- **Live** at GitHub Pages, deployed on every push to `main` with the tests as the gate.
+  397 tests. Truths ship in the client bundle; accepted for the prototype.
+- **Built:** the engine and the v3 frame, all three days (batches `101–104`, `201–205`,
+  `301–307`), the OS surface, save and resume, Quippy's offers (notes back, ghost-text,
+  summaries), the shift clock, Redding's onboarding card, and Quippy's one-screen
+  introduction. Status by phase: `planning/roadmap.md`.
+- **Not settled:** nobody has yet been tempted by Quippy in a playtest. The clock's numbers
+  and the onboarding need a person's run.
+- **Next:** sprint C's puzzles, `planning/sprint_c_pressure.md`. Then the `map` graph and
+  reference corruption.
+- **Decisions of record:** `planning/amber_build_decisions.md` up to phase 4, then each
+  sprint's own file (A-, B-, C- and O- numbers).
 
 ## 5. Working with this collaborator
 

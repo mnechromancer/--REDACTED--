@@ -34,7 +34,7 @@ IndexedDB (`idb`) + localStorage. **Already scaffolded and built** — pipeline,
 forged-citation engine (citation workspace + pinned PREPARE/INITIATE unredaction),
 propagation, exposure/lures/taint, breaches, endings, 80s AMBER register, the Phase-3
 OS surface (concordance/diff/man/ls/status/log/verify), save/resume
-(`persist.svelte.ts`, localStorage); 388 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
+(`persist.svelte.ts`, localStorage); 397 tests green. `npm install`, then `npm run dev` / `npm run build:corpus` / `npm run check` /
 `npm run test`. Do **not** re-scaffold. Deploys to GitHub Pages on push to `main`
 (`.github/workflows/deploy.yml` — rebuilds corpus, tests gate the publish). Obsidian
 authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).
@@ -99,7 +99,7 @@ fixes (sealed self-file, Quippy's uninvited returns, the ending at `end`), and
 **sprint A — the floor** (`planning/sprint_a_floor.md`): save/resume across a reload,
 command recall + Tab completion, `docket`, citation slips (`log <field>`, the ending's
 manifest), notes shown on their record, the 04:00 report.
-**Built, gate open: sprint B — temptation** (`planning/sprint_b_temptation.md`; most of
+**Built and live, gate open: sprint B — temptation** (`planning/sprint_b_temptation.md`; most of
 Phase 5): notes back, ghost-text, summarize, the ending's readback, the 1968 reply. Its
 playtests found nobody tempted; the owner's answer is the shift clock. Batch fill is unbuilt.
 **Built: onboarding** (`planning/onboarding.md`): Redding's card (`card.ts`) walks the first two

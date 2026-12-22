@@ -51,8 +51,7 @@ operate. Everything here was checked against invariants 3 (AMBER never volunteer
   chirpy and eager; the cheer holds through mid and high while the content turns ("we",
   then "ours"). The struggle, morning, held-word and no-lure mid lines are rewritten to
   it, then cut short and plain on the owner's note (a popup, not a monologue; no
-  clause-stacking, no literary verbs). Sprint B's offers are written the same way. Still the owner's: first-contact beats one to
-  five are in the earlier calm register, and beat five's "One click" is true only on a
-  summon.
-- Not rebuilt on reload: the first-contact beat counter and the day-3 continuity
-  greeting's spent flag (panel-local). A reload mid-introduction replays it from beat one.
+  clause-stacking, no literary verbs). Sprint B's offers are written the same way. First contact followed on
+  2026-12-22 (B-8).
+- Not rebuilt on reload: the day-3 continuity
+  greeting's spent flag (panel-local).

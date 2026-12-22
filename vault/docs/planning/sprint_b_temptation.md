@@ -7,7 +7,7 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
 
 - **Notes back.** At 16:00 the station destroys the scratchpad; Quippy keeps the last
   shift's notes (`session.kept`). On a later day, when the player types `note`/`notes`
-  on an empty pad, it arrives: "Looking for these?" with the count, never the lines.
+  on an empty pad, it arrives: "I saved your notes from yesterday." with the count, never the lines.
   Once a day, after first contact, never on a breached board. Refusing costs nothing.
 
 - **Ghost-text.** After first contact, Quippy's word greys into AMBER's WORD box while
@@ -153,10 +153,10 @@ of bent wire.
 
 ## Waiting on the owner
 
+PR 3 merged 2026-12-21; all of this is live.
 
 - Copy read: the 16 digests (`quippyDigests.ts`), the 1968 line (`ANNEX_REPLY`), the
   notes-back and nudge lines.
-- Merge of PR 3 (a merge deploys to Pages).
 
 ## Next
 
