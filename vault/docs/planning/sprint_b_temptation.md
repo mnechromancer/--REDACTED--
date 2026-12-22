@@ -101,7 +101,7 @@ Still open from that playtest:
 - `diff` pairs directory rows badly (sprint C needs `diff` anyway).
 - A reload forgets the numbered `xref` list and skips the rest of the 0400 report.
 - `docket` overflows the log.
-- Copy: 000 says "paperclip" and "win condition".
+- Copy: 000 says "win condition".
 
 ## Third playtest (2026-12-21, build 0afa95c)
 
@@ -148,8 +148,9 @@ Fixed after it (reproduced in Chromium first):
   lines and a scrollbar.
 
 Not a bug: the fill of 303#a3 by the 302 commit is announced (`ANNEX — same entry, also
-restored`); the tester missed the line. Left: 000 says "paperclip", the mascot is a diamond
-of bent wire.
+restored`); the tester missed the line. 000 calls Quippy a paperclip and
+the mascot is a diamond of bent wire: ruled fine (owner, 2026-12-21), "still kind of a
+paperclip."
 
 ## Waiting on the owner
 
