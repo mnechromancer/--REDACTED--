@@ -177,7 +177,7 @@ export const MAILBOX: MailMessage[] = [
 // The annex does not answer. Once, after the day-3 transmittal of a complete record
 // with no Quippy touch, one line comes back up the wire. No instruction, no reward,
 // dated 1968. It is not in MAILBOX: no day delivers it, and no other run sees it.
-// The ending card prints it (EndState). DRAFT COPY — awaiting the owner's read.
+// The ending card prints it (EndState). Copy approved by the owner 2026-12-21.
 export const ANNEX_REPLY: MailMessage = {
   id: 'annex-1968',
   day: 3,

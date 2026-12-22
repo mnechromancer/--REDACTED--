@@ -11,7 +11,7 @@ export const QUIPPY_ASKS: Record<string, string> = {
   'SCP-41B-103#a1': 'the new hazard type',
   'SCP-41B-104#a1': 'the number of copies on file',
   'SCP-41B-201#a1': "the lot's class",
-  'SCP-41B-202#a1': "the name of the parent site's signer",
+  'SCP-41B-202#a1': "the surname of the parent site's signer",
   'SCP-41B-202#a2': 'the office on the return stamp',
   'SCP-41B-203#a1': 'the number of copies on file',
   'SCP-41B-203#a2': 'the hazard type',
