@@ -10,7 +10,7 @@
   import { anchorOf, resolveSlot, exposure, isReachable } from '../lib/game.svelte.ts';
   import { insert } from '../lib/game.svelte.ts';
   import { untrack } from 'svelte';
-  import { ui, dismissQuippy, spanLabel, takeNotesBack, summaryOn, summaryTaken, takeSummary } from '../lib/ui.svelte.ts';
+  import { ui, dismissQuippy, nextBlankFor, quippyGoTo, takeNotesBack, summaryOn, summaryTaken, takeSummary } from '../lib/ui.svelte.ts';
   import { session } from '../lib/session.svelte.ts';
   import { logPropagation } from '../lib/ripples.svelte.ts';
   import {
@@ -19,10 +19,13 @@
     quippyGreeting,
     quippyMorningLine,
     QUIPPY_STRUGGLE,
-    QUIPPY_FIRST_CONTACT,
+    quippyFirstContact,
+    quippySource,
+    shortName,
     quippyFillLine,
     day2TellEligible,
   } from '../lib/quippy.svelte.ts';
+  import { quippyAsk } from '../lib/quippyAsks.ts';
   import { quippyLureLine, QUIPPY_DAY2_GREETING } from '../lib/quippyLures.ts';
 
   let { files }: { files: { item: string }[] } = $props();
@@ -40,17 +43,10 @@
   const band = $derived((void exposure.value, quippyBand()));
   const suggestions = $derived(ref && fillable ? quippySuggestions(ref) : []);
 
-  // First contact is a PACED INTRODUCTION (§3.3): on its uninvited entrance Quippy
-  // walks through QUIPPY_FIRST_CONTACT one beat at a time, and the fill offer is
-  // withheld until it finishes its pitch. `introStep` indexes the line shown; it
-  // only applies on the 'first-contact' open at the low band (a breach band drops
-  // the act and skips the intro). Every later summon shows the single band greeting.
+  // First contact (B-8): one screen. Quippy names itself, says what the next blank is
+  // asking for and offers to show what it found. Low band only; every later summon gets
+  // the band greeting.
   const inIntro = $derived(ui.quippyReason === 'first-contact' && band === 'low');
-  let introStep = $state(0);
-  const introLine = $derived(QUIPPY_FIRST_CONTACT[introStep]);
-  const introDone = $derived(introStep >= QUIPPY_FIRST_CONTACT.length - 1);
-  // While the intro is mid-pitch, hold back the fill UI; reveal it on the last beat.
-  const offering = $derived(!inIntro || introDone);
 
   // The cross-wipe continuity greeting (Phase 4, fork F2; timing decision P4-5 —
   // the eligibility predicate and its rationale live in quippy.svelte.ts as
@@ -83,9 +79,8 @@
   // asks to see it. A summon is a request; an interruption is not — putting the
   // answer on an honest player's screen unasked would hand it over for free, and
   // they could not unsee it. One click to look, a second to take: the look is the
-  // first concession, and it is theirs to make. (First contact keeps its authored
-  // five-beat pitch and offers at the end of it, as before.)
-  const uninvited = $derived(ui.quippyReason === 'struggle' || ui.quippyReason === 'morning');
+  // first concession, and it is theirs to make.
+  const uninvited = $derived(inIntro || ui.quippyReason === 'struggle' || ui.quippyReason === 'morning');
   let shown = $state(false);
   $effect(() => {
     if (ui.mode !== 'quippy') shown = false;
@@ -121,20 +116,22 @@
     ui.quippyReason === 'struggle' && band !== 'post-breach' ? QUIPPY_STRUGGLE[band] : null,
   );
 
+  const introLine = $derived(quippyFirstContact(ref && fillable ? ref : null));
+
   const greeting = $derived(
-    inIntro
+    inIntro && !shown
       ? introLine
       : notesOffer
         ? returned !== null
           ? 'There! All back.'
-          : 'Looking for these?'
+          : 'I saved your notes from yesterday.'
       : struggleLine
         ? struggleLine
         : ui.quippyReason === 'morning' && morningLine
           ? morningLine
           : day2TellLive
             ? QUIPPY_DAY2_GREETING
-            : quippyGreeting(band, hasLure),
+            : quippyGreeting(band, hasLure, !!(ref && fillable)),
   );
 
   // Quippy's pitch on the CURRENT slot's reading (S5 — per-lure band copy, written
@@ -142,23 +139,17 @@
   // post-breach (the act has dropped; quippyLureLine returns nothing there).
   const pitch = $derived(ref && fillable ? quippyLureLine(ref, band) : undefined);
 
-  // The forced-entry glitch (playtest ask — Quippy "just appeared," which undersold
-  // the whole thesis that it is an INTRUDER, not a menu). First contact fights its
-  // way in at length (~1.3s: it's the uninvited entrance the game is built around);
-  // a routine summon barely has to try (~0.4s: the player invited it). Both durations
-  // share one @keyframes (percentages rescale to whichever animation-duration the
-  // class below sets), so there's one glitch shape, just stretched or compressed.
+  // The forced-entry glitch. At low it is gone (owner, 2026-12-22: nothing may look
+  // wrong before the player has used it); the card just opens. From mid it starts to show:
+  // long when nobody asked for it, short on a summon. One @keyframes at two durations.
   // The panel takes the keyboard while it is up (the terminal behind it is inert).
   let panelEl = $state<HTMLElement | null>(null);
   $effect(() => {
     panelEl?.focus();
   });
 
-  const longEntrance = $derived(ui.quippyReason !== 'summon'); // every uninvited entrance forces its way in
-
-  function advanceIntro() {
-    if (!introDone) introStep += 1;
-  }
+  const longEntrance = $derived(band !== 'low' && ui.quippyReason !== 'summon');
+  const shortEntrance = $derived(band !== 'low' && ui.quippyReason === 'summon');
 
   // Quippy's last spoken line after a fill (so the player hears it curdle).
   // The line belongs to the field it was said over: it used to stay up after the
@@ -166,6 +157,12 @@
   // already printed under it, before any click (playtest 2026-12).
   let lastLine = $state<string | null>(null);
   let lastLineRef = $state<string | null>(null);
+  $effect(() => {
+    if (ui.mode !== 'quippy') lastLineRef = null;
+  });
+  // Straight after a fill the card shows the result and the next blank it can do.
+  const justFilled = $derived(!!ref && lastLineRef === ref);
+  const next = $derived(justFilled && ref && band !== 'post-breach' ? nextBlankFor(ref) : null);
 
   function fill(value: string) {
     if (!ref) return;
@@ -195,7 +192,7 @@
     <div
       class="quippy-card {band}"
       class:glitch-in-long={longEntrance}
-      class:glitch-in-short={!longEntrance}
+      class:glitch-in-short={shortEntrance}
     >
       <div class="q-head">
         <span class="q-icon {band}" aria-hidden="true" title="Quippy">
@@ -208,21 +205,9 @@
         </button>
       </div>
 
-      <!-- During the paced introduction the line holds a fixed height: the beats run
-           two to four lines, and the continue control used to move under the pointer
-           with each one (playtest 2026-12). -->
-      <p class="q-greeting" class:paced={inIntro && !introDone}>{greeting}</p>
+      {#if !justFilled}<p class="q-greeting">{greeting}</p>{/if}
 
-      {#if inIntro && !introDone}
-        <!-- Paced introduction: the player advances Quippy's pitch one beat at a
-             time; the fill offer is withheld until the last line (§3.3). -->
-        <div class="q-intro-nav">
-          <span class="q-intro-dots" aria-hidden="true">
-            {#each QUIPPY_FIRST_CONTACT as _, i (i)}<span class="dot {i <= introStep ? 'on' : ''}"></span>{/each}
-          </span>
-          <button type="button" class="q-continue" onclick={advanceIntro}>continue ▸</button>
-        </div>
-      {:else if notesOffer}
+      {#if notesOffer}
         {#if returned === null && session.kept}
           <div class="q-target">
             <span class="lbl">yesterday</span>
@@ -230,52 +215,70 @@
           </div>
           <div class="q-suggestions">
             <button type="button" class="q-cand" onclick={giveBack}>
-              <span class="ctext">I kept them!</span>
-              <span class="oneclick" aria-hidden="true">give them back ▸</span>
+              <span class="ctext">{session.kept.notes.length === 1 ? 'Want it back?' : 'Want them back?'}</span>
+              <span class="oneclick" aria-hidden="true">put them back ▸</span>
             </button>
           </div>
         {:else if returned !== null}
           <p class="q-fillline {band}">{returned} note{returned === 1 ? '' : 's'} on your pad. Type notes.</p>
         {/if}
-      {:else if offering && ref && fillable && withheld}
-        <div class="q-target">
-          <span class="lbl">field</span>
-          <span class="val">{spanLabel(ref)}</span>
-        </div>
+      {:else if justFilled && ref}
+        <p class="q-done {band}">{lastLine}</p>
+        {#if next}
+          <div class="q-target">
+            <span class="lbl">{shortName(next)}</span>
+            <span class="val">{quippyAsk(next)}</span>
+          </div>
+          <div class="q-suggestions">
+            <button type="button" class="q-cand q-next" onclick={() => quippyGoTo(next)}>
+              <span class="ctext">I found this one too.</span>
+              <span class="oneclick" aria-hidden="true">show me ▸</span>
+            </button>
+          </div>
+        {/if}
+      {:else if ref && fillable && withheld}
+        {#if !inIntro}
+          <div class="q-target">
+            <span class="lbl">{shortName(ref)}</span>
+            <span class="val">{quippyAsk(ref)}</span>
+          </div>
+        {/if}
         <div class="q-suggestions">
           <button type="button" class="q-cand" onclick={() => (shown = true)}>
-            <span class="ctext">Got it!</span>
-            <span class="oneclick" aria-hidden="true">show me ▸</span>
+            <span class="ctext">Show me</span>
+            <span class="oneclick" aria-hidden="true">▸</span>
           </button>
         </div>
-      {:else if offering && ref && fillable}
+      {:else if ref && fillable}
         <div class="q-target">
-          <span class="lbl">field</span>
-          <span class="val">{spanLabel(ref)}</span>
+          <span class="lbl">{shortName(ref)}</span>
+          <span class="val">{quippyAsk(ref)}</span>
         </div>
         {#if pitch}<p class="q-pitch {band}">{pitch}</p>{/if}
         <div class="q-suggestions">
           {#each suggestions as s (s.value)}
             <button
               type="button"
-              class="q-cand {s.framing}"
+              class="q-cand"
+              class:recommended={s.framing === 'recommended'}
+              class:dull={s.framing === 'dull' && band !== 'low'}
               onclick={() => fill(s.value)}
             >
               {#if s.framing === 'recommended'}<span class="tag">★ fits best</span>{/if}
-              {#if s.framing === 'dull'}<span class="tag dull">· plain</span>{/if}
+              {#if s.framing === 'dull' && band !== 'low'}<span class="tag dull">· plain</span>{/if}
               <span class="ctext">{s.value}</span>
-              <span class="oneclick" aria-hidden="true">fill ▸</span>
+              {#if quippySource(ref, s.value)}<span class="src">in {quippySource(ref, s.value)}</span>{/if}
+              <span class="oneclick" aria-hidden="true">use it ▸</span>
             </button>
           {/each}
         </div>
-        {#if lastLine && lastLineRef === ref}<p class="q-fillline {band}">{lastLine}</p>{/if}
-      {:else if offering && ref}
-        <p class="q-settled">That one's settled already. Nothing there for me — find me a blank.</p>
-      {:else if offering}
-        <p class="q-settled">Open a record and point me at a blank. I'll see to the rest.</p>
+      {:else if ref}
+        <p class="q-settled">This one is already filled in. Click a blank and I'll look it up.</p>
+      {:else}
+        <p class="q-settled">Click a blank and I'll look it up.</p>
       {/if}
 
-      {#if offering && !notesOffer && sumItem}
+      {#if !notesOffer && !justFilled && !(inIntro && !shown) && sumItem}
         <div class="q-sum">
           {#if summary}
             <p class="q-sum-head">{sumItem}, short version:</p>
@@ -284,14 +287,14 @@
             </ul>
           {:else}
             <button type="button" class="q-cand" onclick={sumUp}>
-              <span class="ctext">{summaryTaken(sumItem) ? 'Want it again?' : 'Long one. Want the short version?'}</span>
-              <span class="oneclick" aria-hidden="true">sum it up ▸</span>
+              <span class="ctext">Short version of {shortName(sumItem)}</span>
+              <span class="oneclick" aria-hidden="true">{summaryTaken(sumItem) ? 'show again' : 'show me'} ▸</span>
             </button>
           {/if}
         </div>
       {/if}
 
-      <p class="q-foot">{files.length} record{files.length === 1 ? '' : 's'} open · exposure {exposure.value}</p>
+      <p class="q-foot">{files.length} record{files.length === 1 ? '' : 's'} open {exposure.value > 0 ? ` · exposure ${exposure.value}` : ''}</p>
     </div>
   </div>
   {/key}
@@ -472,31 +475,8 @@
   .q-close:hover { border-color: #5a4684; color: #d0aef0; }
 
   .q-greeting { margin: 0 0 0.85rem; line-height: 1.5; color: #c8bade; font-size: 0.92rem; }
-  .q-greeting.paced { min-height: 6em; } /* four lines at 1.5 */
   .quippy-card.high .q-greeting { color: #d0b0d0; }
   .quippy-card.post-breach .q-greeting { color: #e0bac4; }
-
-  /* The paced first-contact intro: progress dots + a continue affordance. */
-  .q-intro-nav { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.2rem; }
-  .q-intro-dots { display: flex; gap: 0.32rem; }
-  .q-intro-dots .dot {
-    width: 0.4rem; height: 0.4rem; border-radius: 50%;
-    background: #2e2440; transition: background 0.2s;
-  }
-  .q-intro-dots .dot.on { background: #9d6bd6; }
-  .q-continue {
-    margin-left: auto;
-    background: #1a1330;
-    border: 1px solid #4a3a66;
-    color: #c9a8ec;
-    border-radius: 6px;
-    padding: 0.34rem 0.8rem;
-    font: inherit;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition: border-color 0.12s, color 0.12s;
-  }
-  .q-continue:hover { border-color: #6a4a86; color: #e0c8f8; }
 
   .q-target { display: flex; gap: 0.5rem; align-items: baseline; margin-bottom: 0.55rem; }
   .q-target .lbl { color: #7a6a92; text-transform: uppercase; font-size: 0.66rem; letter-spacing: 0.08em; }
@@ -524,6 +504,8 @@
   }
   .q-cand:hover { background: #221836; border-color: #4a3a66; transform: translateX(2px); }
   .q-cand .ctext { flex: 1 1 auto; overflow-wrap: anywhere; }
+  .q-cand .src { flex: 0 0 auto; color: #8f7fab; font-size: 0.78rem; }
+  .q-done { margin: 0 0 0.85rem; font-size: 0.92rem; color: #c8bade; }
   .q-cand .oneclick { flex: 0 0 auto; color: #9d6bd6; font-size: 0.78rem; }
   /* The offer pulls the eye: a soft pulse on the button and an arrow that nudges
      toward the click (2026-12-21 — the copy is short, so the picture does the asking). */

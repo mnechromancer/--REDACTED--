@@ -484,8 +484,7 @@ function truncate(s: string, n = 48): string {
 export function summonQuippy(): void {
   // A player who has called it up has met it. Without this latch a summon BEFORE the
   // first honest commit left first contact armed, and the next commit replayed the
-  // "You won't have met me yet" introduction to someone it had just greeted with
-  // "Back again." (playtest 2026-12).
+  // introduction to someone it had already greeted (playtest 2026-12).
   if (!session.quippyMet) {
     session.quippyMet = true;
     session.quippyMetDay = session.day;
@@ -505,10 +504,8 @@ let lastLeftSpan: string | null = null;
 /**
  * Quippy's uninvited first contact — v3 trigger (decision v3-C, superseding the v2
  * "opened the second file" trigger): the player's FIRST successful forged-and-
- * committed citation. Quippy watches the whole honest verb land — chase the
- * reference, read, select, forge, argue it past AMBER — and intrudes at the moment
- * of the a-ha, when its pitch ("that word you just earned? I had it the whole
- * time") stings most. AMBER never summons it; it fires at most once per run
+ * committed citation. It arrives when the player knows what one blank costs by hand,
+ * and offers the next one looked up (`quippyFirstContact`). AMBER never summons it; it fires at most once per run
  * (`session.quippyMet`); refusal is one keystroke (Esc).
  *
  * The target it pitches: a blank the player LEFT, preferring the span they most
@@ -536,6 +533,21 @@ export function noteHonestCommit(solvedRef: string): void {
     focusSpan(target);
   }
   ui.mode = 'quippy';
+}
+
+/** The next blank Quippy can offer after a fill, or null. Never one in its own file. */
+export function nextBlankFor(ref: string): string | null {
+  const next = firstRedactedAnywhere(ref);
+  return next && !corpus[splitRef(next).item].entity_self ? next : null;
+}
+
+/** The player took "next one": the panel stays up over the next blank. A request, so a summon. */
+export function quippyGoTo(ref: string): void {
+  captureSelection('', '');
+  ui.activeFile = splitRef(ref).item;
+  markRead(ui.activeFile);
+  focusSpan(ref);
+  ui.quippyReason = 'summon';
 }
 
 /**

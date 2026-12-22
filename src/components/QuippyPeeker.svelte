@@ -14,11 +14,11 @@
 
   const BUBBLE: Record<string, string[]> = {
     late: ["I'm still open!"], // after 1600: AMBER takes no more work, it does
-    refusal: ['Want it?', 'I know that one!', 'Psst.'], // never a comment on the guess itself
-    idle: ['Still here!', 'Need a hand?', 'Stuck?'],
-    opened: ['Hi!'],
+    refusal: ['I found it.', 'Want to see it?', 'I can look that up.'], // never a comment on the guess itself
+    idle: ['I can look this up.', 'I found this one.'],
+    opened: ["I'm down here!"],
     morning: ['Morning!'],
-    long: ['Long one!', 'Short version?', 'I read it already!'],
+    long: ['Short version?', 'I can sum this up.'],
   };
   const BUBBLE_MS = 9000;
   const IDLE_MS = 40000;

@@ -62,7 +62,6 @@ titles, the clickable bar, and the card after the second blank, which came out o
 
 ## Open
 
-- **First contact is long.** Four or five `continue` clicks land right after the first solved
-  blank. Several players called it patronising and one put the quit point there. The lines are
-  the owner's, so they were left.
+- First contact was long and patronising. Rebuilt as one screen: B-8, `sprint_b_temptation.md`.
+  No fresh player has seen the new one.
 - SCP-41B-104's `triplicate` is the hardest of day 1: searches on nearby words miss REF-03.

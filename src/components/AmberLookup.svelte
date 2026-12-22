@@ -506,7 +506,7 @@
       {#if nudge.kind === 'refusal' && nudge.ref === prepare.ref}
         {#key nudge.token}
           <button type="button" class="q-sticker" onclick={summonQuippy}>
-            <span class="q-sticker-mark" aria-hidden="true">◇</span> Skip this one? <span class="q-sticker-go" aria-hidden="true">▸</span>
+            <span class="q-sticker-mark" aria-hidden="true">◇</span> Look it up <span class="q-sticker-go" aria-hidden="true">▸</span>
           </button>
         {/key}
       {/if}

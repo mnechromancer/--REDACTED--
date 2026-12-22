@@ -269,7 +269,7 @@ describe("Quippy's morning entrance", () => {
     session.quippyMetDay = 1;
     session.day = 2;
     expect(rememberedCommit()).toBeNull();
-    expect(quippyMorningLine()).toBe("Morning! AMBER forgot yesterday. I didn't!");
+    expect(quippyMorningLine()).toContain('where you left off yesterday');
   });
 
   it('stays out of it past mid band', () => {
@@ -284,8 +284,9 @@ describe("Quippy's morning entrance", () => {
 describe('quippyGreeting — the mid line does not promise a choice that is not on screen', () => {
   it('keeps the authored line where a lure exists, drops the comparison where it does not', () => {
     expect(quippyGreeting('mid', true)).toBe(QUIPPY_GREETING.mid);
-    expect(quippyGreeting('mid', false)).not.toContain('fuller one');
+    expect(quippyGreeting('mid', false)).not.toContain('better one');
     expect(quippyGreeting('low', false)).toBe(QUIPPY_GREETING.low);
+    expect(quippyGreeting('low', false, false)).not.toContain('found'); // no blank, no result
   });
 });
 

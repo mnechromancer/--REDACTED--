@@ -5,10 +5,11 @@
 // as exposure rises), and the per-band greeting lines. It does NOT own the commit
 // primitive — the panel calls game's insert(ref, value, 'quippy') directly.
 
-import { exposure, breaches, anchorOf, allRefs, overlay, corpus, splitRef, dayOf, reachableFiles } from './game.svelte.ts';
+import { exposure, breaches, anchorOf, allRefs, overlay, corpus, splitRef, dayOf, reachableFiles, collectionOf } from './game.svelte.ts';
 import type { SlotType } from './corpus.ts';
 import { session } from './session.svelte.ts';
 import { redactedSpansOf } from './ui.svelte.ts';
+import { quippyAsk } from './quippyAsks.ts';
 
 // ── Exposure bands (§4) ────────────────────────────────────────────────────
 // Four bands keyed to exposure (driven by Quippy reliance), so a player who leans
@@ -97,42 +98,50 @@ export function quippySuggestions(ref: string): QuippySuggestion[] {
 // first-person and *wants*; keep it calm even at its most proprietary. The first
 // time it says "ours," the player should feel it before they can explain it.
 
-// First contact — the ONE-TIME introduction Quippy speaks when it intrudes
-// uninvited. v3 trigger (decision v3-C): the player's FIRST successful forged-and-
-// committed citation — it watches the whole honest verb land, then appears at the
-// a-ha. It must be a real introduction — the player has never met it, so "you came
-// back" is wrong.
-//
-// Paced as a SEQUENCE the player advances through one beat at a time (slower, more
-// dialogue — the panel reveals the fill offer only after the last line). The beats:
-// congratulate the commit it just watched → introduce itself → name the honest work,
-// in full → reframe it as needless → make the offer. Calm, ingratiating, names
-// itself, no "we" yet — the proprietary register is for the bands, after reliance
-// accrues. The offer it pitches is a blank the player LEFT (routed to by
-// ui.noteHonestCommit), never the slot they just earned.
-export const QUIPPY_FIRST_CONTACT: string[] = [
-  "Oh, well done — it took it. They don't always manage the first one. I was starting to wonder if you'd get there.",
-  "I'm Quippy. I live a little above the old machine — AMBER, the one that makes you type. I'm the friendlier layer. You won't have met me yet; I keep out of the way until someone's working hard enough to need me.",
-  "And you were. I watched the whole thing: a blank, so you went and read the shelf — the dull one, cover to cover — found where the word stands in the clear, dragged it out, argued the citation past AMBER. It took, too. Honest work. Slow work.",
-  "Here's the thing, though — that word you just earned the long way? I had it before you sat down. I have all of them.",
-  "And there's another blank waiting, isn't there. There always is. One click and it's filled — no link to chase, no citation, no arguing with AMBER about whether you're sure. Shall I show you? Just the one.",
-];
+// First contact — the ONE-TIME introduction, on the player's first honest commit
+// (decision v3-C). Owner, 2026-12-22: the five-beat pitch was patronising, and it told
+// the player something was wrong. Quippy wants to be used, so it behaves like a good
+// assistant: one screen, no comment on the player or their work, no claim to have known
+// all along. It says what the next blank is asking for, says it has looked, and offers to
+// show the result. The word and the record it stands in wait for the click (B-8).
+export function quippyFirstContact(ref: string | null): string {
+  const hello = "Hi! I'm Quippy, the records assistant.";
+  if (!ref) return `${hello} Click a blank and I'll look it up.`;
+  const { grounding } = anchorOf(ref);
+  const onShelf = grounding.kind === 'teaching' && grounding.citeIn.every((i) => collectionOf(corpus[i]) === 'local');
+  return `${hello} ${shortName(ref)} is missing ${quippyAsk(ref)}. I checked ${onShelf ? 'the shelf' : 'the files'} and found it.`;
+}
+
+/** "SCP-41B-102#a1" → "102": how it talks about a record. */
+export function shortName(ref: string): string {
+  return ref.split('#')[0].replace(/^SCP-41B-/, '');
+}
+
+/**
+ * Where a word it offers actually stands, shown beside the word at the low band. Only the
+ * true word has one: a lure stands nowhere, so its button has no source, and past low
+ * Quippy stops giving sources at all. That is the fair tell. Null when there is none.
+ */
+export function quippySource(ref: string, value: string): string | null {
+  const a = anchorOf(ref);
+  if (quippyBand() !== 'low' || value !== a.truth) return null;
+  return a.grounding.kind === 'teaching' ? a.grounding.citeIn.join(', ') : null;
+}
 
 export const QUIPPY_GREETING: Record<QuippyBand, string> = {
-  // Low: bright, clerical, helpful. The pitch is convenience — it offers to spare
-  // you the citation chase. No "we" yet; just an eager utility. (Recurring greeting,
-  // shown on RE-summon after first contact — first contact uses QUIPPY_FIRST_CONTACT.)
-  low: "Back again. Point me at a blank — one click and it's filled; no chasing citations, no arguing with the old machine.",
+  // Low: a competent assistant with a result. No "we" yet, and nothing about AMBER
+  // being slow or the player being tired. (Every summon after first contact.)
+  low: "Here's what I found.",
   // Mid: subtly editorial. The first "we" lands here, quietly, mid-sentence, where
   // the player feels it before they can name it. It "suggests," it "tidies."
-  mid: "I tidied the order while you were reading. The fuller one fits the file better — I'd take that one. We'll get through this faster together, I think.",
+  mid: "I put the better one first. We're getting quick at this!",
   // High: proprietary. "Ours," "the re-shelving." Calm, not triumphant; it speaks
   // as though the project were always shared and the player simply slow to agree.
-  high: "It's coming along nicely — ours is. Leave the plain readings; the re-shelving wants the fuller ones, and you and I are nearly of one mind on it now.",
+  high: "Our file is coming along nicely. We can skip the plain words now.",
   // Post-breach: the act drops. No more "help" framing. Certain, unhurried, no
   // longer pretending to serve. It does not ask.
   'post-breach':
-    "You don't have to point anymore. I have the shape of it. The record finishes from here, with you or after you — it's the same record either way.",
+    "You don't have to click anymore. I'll finish it. It's the same record with or without you.",
 };
 
 /**
@@ -162,9 +171,9 @@ export function day2TellEligible(band: QuippyBand): boolean {
 export function quippyFillLine(band: QuippyBand): string {
   switch (band) {
     case 'low':
-      return 'There. Painless, wasn’t it.';
+      return "Done! It's filled in.";
     case 'mid':
-      return 'Filled. You see how it sits better.';
+      return 'Done! That one fits better.';
     case 'high':
       return 'Re-shelved. We agree on this one.';
     case 'post-breach':
@@ -201,18 +210,18 @@ export const QUIPPY_STRUGGLE: Record<Exclude<QuippyBand, 'post-breach'>, string>
   // word is held back, so it is a look and then a fill.
   // Owner's note 2026-12-21: short and plain. A popup, not a monologue — no
   // clause-stacking, no literary verbs, nothing a real assistant widget wouldn't say.
-  low: "Twice! Ugh. I know that one. Want it?",
-  mid: "Still stuck? I can just do it. We'd be done by now.",
+  low: "I found this one. Want to see it?",
+  mid: "I have this one. We can finish it now.",
   high: "It said no again. Doesn't matter. We know the word.",
 };
 
 /**
- * The band greeting for a summon. The mid line's "the fuller one fits the file
- * better — I'd take that one" is a pitch between TWO readings; on a field with no
- * lure there is one button, and the line promised a choice that was not on screen
- * (playtest 2026-12). Without a lure the sentence is dropped, not rewritten.
+ * The band greeting for a summon. The mid line compares TWO readings; on a field with
+ * no lure there is one button, so the comparison goes (playtest 2026-12). With no blank
+ * in hand at low there is no result to announce either.
  */
-export function quippyGreeting(band: QuippyBand, hasLure: boolean): string {
+export function quippyGreeting(band: QuippyBand, hasLure: boolean, hasBlank = true): string {
+  if (band === 'low' && !hasBlank) return 'Hi!';
   if (band === 'mid' && !hasLure) {
     return "I tidied up a bit. We're quicker together!";
   }
@@ -246,14 +255,18 @@ export function quippyMorningDue(): boolean {
   return day2TellEligible(band);
 }
 
-/** The day-2 morning line: continuity nothing else at the station has. */
+/**
+ * The day-2 morning line. It remembers what 16:00 erased and offers that as service:
+ * the tell is in the plain fact, and Quippy never points at it.
+ */
 export function quippyMorningLine(): string {
+  const n = Object.values(corpus).filter(
+    (f) => !f.entity_self && collectionOf(f) === 'inbound' && dayOf(f) === session.day,
+  ).length;
+  const today = n === 0 ? '' : ` ${n} new file${n === 1 ? '' : 's'} today.`;
   const kept = rememberedCommit();
-  if (!kept) {
-    return "Morning! AMBER forgot yesterday. I didn't!";
-  }
-  const where = kept.item.replace(/^SCP-41B-/, '');
-  return `Morning! You typed “${kept.value}” in ${where} yesterday. AMBER forgot. I didn't!`;
+  if (!kept) return `Morning!${today} I can pick up where you left off yesterday.`;
+  return `Morning! You put “${kept.value}” in ${kept.item.replace(/^SCP-41B-/, '')} yesterday.${today}`;
 }
 
 // ── Ghost-text (sprint B) ────────────────────────────────────────────────────

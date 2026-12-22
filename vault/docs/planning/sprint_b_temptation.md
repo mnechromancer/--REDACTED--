@@ -61,6 +61,19 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
   record; shown again free). Same shape as B-1: it fills nothing and still forecloses
   the true ending. The offer itself costs nothing.
 
+- **B-8 — Quippy sells by being useful** (owner, 2026-12-22: stop patronising, and get used
+  "without [the player] knowing something's wrong"). Until it has been used it never grades
+  the player, never mentions AMBER, cost or effort, and never says it already knew.
+  - First contact is one screen. It says what the next blank is asking for
+    (`quippyAsks.ts`, one phrase per field) and offers to show the result. The word and its
+    source wait for the click. Looking is free, as before; "use it" is the touch.
+  - At low the true word is shown with the record it stands in. A lure has no source, and
+    past low there are no sources at all. That is the fair tell.
+  - After a fill it offers the next blank, by the same phrase.
+  - The forced-entry glitch starts at mid, and its own card prints exposure only once there
+    is some. AMBER's side is unchanged: UNCITED, `NO CITATION ON FILE`, the index.
+  - The per-lure lines are now two short sentences each. Same arc: "I'd go with", "we", "ours".
+
 ## Second playtest (2026-12-21, build dcc0eb0)
 
 An agent played all three days to the true ending: 23 of 23, no Quippy touch. **It was
