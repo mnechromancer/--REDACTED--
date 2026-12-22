@@ -7,7 +7,7 @@ bright office helper, short and plain. Every choice of the owner's goes on a car
 
 - **Notes back.** At 16:00 the station destroys the scratchpad; Quippy keeps the last
   shift's notes (`session.kept`). On a later day, when the player types `note`/`notes`
-  on an empty pad, it arrives: "Looking for these?" with the count, never the lines.
+  on an empty pad, it arrives: "I saved your notes from yesterday." with the count, never the lines.
   Once a day, after first contact, never on a breached board. Refusing costs nothing.
 
 - **Ghost-text.** After first contact, Quippy's word greys into AMBER's WORD box while
@@ -101,7 +101,7 @@ Still open from that playtest:
 - `diff` pairs directory rows badly (sprint C needs `diff` anyway).
 - A reload forgets the numbered `xref` list and skips the rest of the 0400 report.
 - `docket` overflows the log.
-- Copy: 000 says "paperclip" and "win condition".
+- Copy: 000 says "win condition".
 
 ## Third playtest (2026-12-21, build 0afa95c)
 
@@ -148,15 +148,16 @@ Fixed after it (reproduced in Chromium first):
   lines and a scrollbar.
 
 Not a bug: the fill of 303#a3 by the 302 commit is announced (`ANNEX — same entry, also
-restored`); the tester missed the line. Left: 000 says "paperclip", the mascot is a diamond
-of bent wire.
+restored`); the tester missed the line. 000 calls Quippy a paperclip and
+the mascot is a diamond of bent wire: ruled fine (owner, 2026-12-21), "still kind of a
+paperclip."
 
 ## Waiting on the owner
 
+PR 3 merged 2026-12-21; all of this is live.
 
 - Copy read: the 16 digests (`quippyDigests.ts`), the 1968 line (`ANNEX_REPLY`), the
   notes-back and nudge lines.
-- Merge of PR 3 (a merge deploys to Pages).
 
 ## Next
 
