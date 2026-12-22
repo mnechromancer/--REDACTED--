@@ -300,7 +300,7 @@ describe('docket — states, never sources, never words', () => {
     const lines = docketLines()!;
     expect(lines[0]).toMatch(/^DOCKET — DAY 1 — \d+ scheduled field\(s\), \d+ requiring work$/);
     expect(lines.some((l) => /SCP-41B-001 · 1\/1 · CLEARED/.test(l))).toBe(true);
-    expect(lines.some((l) => /#a1 agent\s+OUTSTANDING/.test(l))).toBe(true);
+    expect(lines.some((l) => /#a1\s+OUTSTANDING/.test(l))).toBe(true);
     expect(lines.some((l) => /SCP-41B-000 · NOT SCHEDULED FOR TRANSMITTAL/.test(l))).toBe(true);
   });
 

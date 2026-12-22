@@ -1,6 +1,6 @@
 // AMBER's self-documentation — `man <cmd>` (v3 Phase 3, sprint 03 story S3).
 // Copy as data: pages are printed verbatim to the terminal log, one array entry
-// per line. This is the ONLY tutorial voice in the game, so every line here is
+// per line. With Redding's card (card.ts) this teaches the game, so every line here is
 // documentation the player will trust with their run: mechanics stated must be
 // mechanics true (register contract, spec_game.md §5.1).
 //
@@ -31,24 +31,24 @@ export const MAN: Record<string, string[]> = {
   ],
   prepare: [
     'USAGE: prepare',
-    'pins the held field for unredaction. it stays pinned while other records are open.',
-    'citations staked while a field is prepared count toward it.',
-    'type the word in the WORD box. ENTER there initiates.',
+    'marks the current field as the one being restored. it stays marked while other records are open.',
+    'citations made while a field is prepared count toward it.',
+    'type the word in the WORD box. ENTER there initiates. ESC returns to the command line.',
     'alias: p.',
   ],
   cite: [
     'USAGE: cite',
-    'stakes the current pane selection into the citation workspace.',
-    'to select: drag across prose in the open record with the pointer.',
+    'cites the text selected in the open record.',
+    'to select: double-click a word, or drag across a line.',
     'then: ENTER (on an empty command line, or off the line), or the c key, or type cite.',
-    'costs nothing. needs no target: read any record, stake what stands in it.',
-    'a staked span is judged only at commit — PREPARE the field, then INITIATE.',
+    'takes no time. a line may be cited before the field it is for is prepared.',
+    'a citation is judged only at commit — PREPARE the field, then INITIATE.',
     'aliases: forge, c.',
   ],
   xref: [
     'USAGE: xref <word> | xref <n> | xref +',
     'the concordance. lists every reachable record whose readable text carries <word>.',
-    'hits are numbered. xref <n> opens hit n and stakes its span into the workspace.',
+    'hits are numbered. xref <n> opens hit n and cites its line.',
     'a long listing folds after twelve hits. xref + lists the next twelve.',
     'it finds occurrences of a word the operator supplies. it proposes nothing.',
     "coverage grows as reconstruction proceeds: a restored field's text is readable text.",

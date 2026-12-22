@@ -12,7 +12,6 @@ import {
   splitRef,
   makeRef,
   resolveSlot,
-  anchorOf,
   isReachable,
   dayOf,
   readableBody,
@@ -251,10 +250,27 @@ export const workspace = $state<{ citations: ForgedCitation[] }>({ citations: []
  */
 export const prepare = $state<{ ref: string | null; selected: number[] }>({ ref: null, selected: [] });
 
-/** Begin preparing an unredaction on `ref` — pins it and clears any prior selection. */
+/**
+ * The WORD box. `refused` is AMBER's reason for turning down `word`, until the word or
+ * its case changes. Shared, because the card (card.ts) and the command line look at it.
+ */
+export const wordBox = $state<{ word: string; refused: string | null }>({ word: '', refused: null });
+
+/** Hits in the current `xref` listing. The list itself is the terminal's. */
+export const xrefList = $state<{ count: number }>({ count: 0 });
+
+/**
+ * Begin preparing an unredaction on `ref` — pins it and clears any prior selection. Lines
+ * cited since, with nothing prepared, were cited for something: they come ticked. Three of
+ * six new players cited first and could not tell why INITIATE stayed off (2026-12-22).
+ */
 export function beginPrepare(ref: string): void {
   prepare.ref = ref;
-  prepare.selected = [];
+  prepare.selected = workspace.citations.flatMap((c, i) => (c.loose ? [i] : []));
+  for (const c of workspace.citations) delete c.loose;
+  if (prepare.selected.length) focusWord.token++;
+  xrefList.count = 0; // an older search was for another field
+  if (splitRef(ref).item === ui.activeFile) bringIntoView(ref);
 }
 
 /**
@@ -293,6 +309,7 @@ export function selectedCitations(): ForgedCitation[] {
 /** Toggle whether workspace citation `index` counts toward the prepared field. No-op if not preparing. */
 export function toggleSelected(index: number): void {
   if (!prepare.ref) return;
+  if (wordBox.refused !== 'wrong-word') wordBox.refused = null; // a different case for the same word
   const at = prepare.selected.indexOf(index);
   if (at === -1) prepare.selected.push(index);
   else prepare.selected.splice(at, 1);
@@ -407,24 +424,28 @@ export function takeTypedUnder(): string {
 export function forgeCitation(): ForgedCitation | null {
   const sel = currentSelection();
   if (!sel) return null;
+  // New evidence after a refusal. A refused word left in the box had the next one typed onto
+  // the end of it ("objectEuclid", 2026-12-22); a word refused for its citation stands.
+  if (wordBox.refused === 'wrong-word') wordBox.word = '';
+  wordBox.refused = null;
   const at = workspace.citations.findIndex((c) => c.item === sel.item && c.text.toLowerCase() === sel.text.toLowerCase());
   if (at === -1) {
-    workspace.citations.push(sel);
+    workspace.citations.push(prepare.ref ? sel : { ...sel, loose: true });
     if (prepare.ref) prepare.selected.push(workspace.citations.length - 1);
-    log(`forged citation ◂ ${sel.item}: 「${truncate(sel.text)}」 (workspace: ${workspace.citations.length})`, 'echo');
+    log(`CITED ◂ ${sel.item}: 「${truncate(sel.text)}」`, 'echo');
   } else if (prepare.ref && !prepare.selected.includes(at)) {
     // Staked earlier, for another field, and cited again for this one: the player has
     // said it counts here. It used to stay unticked, so a correct word drew E21
     // (playtest 2026-12-21).
     prepare.selected.push(at);
-    log(`span already staked — now selected for ${spanLabel(prepare.ref)}.`, 'echo');
+    log(`already cited — now ticked for ${spanLabel(prepare.ref)}.`, 'echo');
   } else {
     // The silent no-op was a wall (S6): a player staking the SAME text at a second
     // occurrence — e.g. the exact truth phrase in each of two extracts — saw nothing
     // happen and no reason. AMBER states the gate rule at the moment it bites: a span
     // is its file + its text; identical text is one span, staked once. (To count both
     // occurrences toward a meter, select them differently — the surrounding words.)
-    log(`span already staked — identical text counts once. distinct spans differ in text.`, 'reject');
+    log(`already cited — the same text from the same record counts once. a second citation must differ in text.`, 'reject');
   }
   focusWord.index = at === -1 ? workspace.citations.length - 1 : at;
   focusWord.token++;
@@ -446,6 +467,9 @@ export function clearWorkspace(): void {
   clearRefusals();
   struggleSpentToday = false;
   struggledOver.clear();
+  wordBox.word = '';
+  wordBox.refused = null;
+  xrefList.count = 0;
   history.lines = []; // the operator's own typed lines — annotation by another name
   ui.workSlot = null; // so is the held work slot
 }
@@ -506,6 +530,7 @@ export function noteHonestCommit(solvedRef: string): void {
       ? lastLeftSpan
       : firstRedactedAnywhere(solvedRef);
   if (target) {
+    captureSelection('', '');
     ui.activeFile = splitRef(target).item;
     markRead(ui.activeFile); // it opened the record; no station time
     focusSpan(target);
@@ -691,6 +716,7 @@ export function openFile(item: string, free = false): boolean {
   if (ui.activeFile !== item && ui.activeSpan && resolveSlot(ui.activeSpan).state === 'redacted') {
     lastLeftSpan = ui.activeSpan;
   }
+  if (ui.activeFile !== item) captureSelection('', ''); // the text it was made in has left the screen
   ui.activeFile = item;
   // The cursor lands on the file's first blank; a file with none (the shelf) clears
   // the cursor but the held work slot survives — reading evidence never drops the
@@ -774,6 +800,11 @@ function desk(): string[] {
     .filter((f) => collectionOf(f) === 'inbound' && !f.entity_self && isReachable(f.item))
     .map((f) => f.item)
     .sort();
+}
+
+/** Blanks left in the records on the desk today, for the header. */
+export function blanksToday(): number {
+  return desk().flatMap(redactedSpansOf).length;
 }
 
 /** Nothing outstanding and nothing struck in any scheduled record mounted so far. */
@@ -959,16 +990,13 @@ export function endShift(): void {
 
 // ── Span label helpers (for the terminal/lookup) ───────────────────────────
 
-/** A short human label for a span ref, e.g. "SCP-41B-001#a1 (object)". */
+/**
+ * A field's name on screen, e.g. "SCP-41B-101#a1". It used to carry the slot type too, and
+ * new players took "(object)" for the missing word (2026-12-22).
+ */
 export function spanLabel(ref: string): string {
   const { item, anchorId } = splitRef(ref);
-  let type = '';
-  try {
-    type = anchorOf(ref).slot_type;
-  } catch {
-    /* dangling */
-  }
-  return `${item}#${anchorId}${type ? ` (${type})` : ''}`;
+  return `${item}#${anchorId}`;
 }
 
 // ── The run read back (sprint B) ─────────────────────────────────────────────

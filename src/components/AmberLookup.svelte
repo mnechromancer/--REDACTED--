@@ -17,7 +17,7 @@
   // ungrounded/wrong one prints a terse reject and writes nothing — prepare stays
   // active so the player can fix their case. Quippy's one-click panel bypasses all
   // of it.
-  import { untrack } from 'svelte';
+  import { tick as nextTick, untrack } from 'svelte';
   import {
     corpus,
     anchorOf,
@@ -42,6 +42,7 @@
     workspace,
     removeCitation,
     prepare,
+    wordBox,
     beginPrepare,
     prepareRefusal,
     markUsed,
@@ -70,8 +71,19 @@
   import { REFUSAL_MIN, shiftOver } from '../lib/clock.ts';
   import { quippyGhost } from '../lib/quippy.svelte.ts';
 
-  // The typed word for the field currently being prepared.
-  let word = $state('');
+  // A command typed into the WORD box is run as one (see `initiate`).
+  let {
+    isCommand,
+    runCommand,
+    onLeaveWord,
+  }: {
+    isCommand: (line: string) => boolean;
+    runCommand: (line: string) => void;
+    /** ESC in the WORD box: the keyboard goes back to the command line */
+    onLeaveWord: () => void;
+  } = $props();
+
+  let wordHasKeys = $state(false);
 
   // The field this panel targets: PINNED to the prepared field while an unredaction
   // is in progress; otherwise it follows the cursor/work slot as before (the
@@ -120,7 +132,8 @@
   $effect(() => {
     if (prepare.ref !== lastPrepareRef) {
       lastPrepareRef = prepare.ref;
-      word = '';
+      wordBox.word = '';
+      wordBox.refused = null;
     }
   });
 
@@ -143,15 +156,17 @@
     untrack(() => {
       listEl?.querySelector(`[data-i="${focusWord.index}"]`)?.scrollIntoView({ block: 'nearest' });
       if (!prepare.ref || (isInference && groundedNow < threshold)) return;
-      wordBefore = word;
-      wordEl?.focus();
+      wordBefore = wordBox.word;
+      // After the command line has had its turn: PREPARE with a line already cited hands
+      // the keyboard there first, and the word is what comes next.
+      void nextTick().then(() => wordEl?.focus());
     });
   });
 
   // Quippy's ghost-text in AMBER's WORD box. Looking is free; Tab (or its chip) takes
   // the word as a Quippy fill: no citation, exposure charged, the run tainted.
-  const ghost = $derived(prepare.ref && fillable ? quippyGhost(prepare.ref, word) : null);
-  const ghostRest = $derived(ghost ? ghost.shown.slice(word.trimStart().length) : '');
+  const ghost = $derived(prepare.ref && fillable ? quippyGhost(prepare.ref, wordBox.word) : null);
+  const ghostRest = $derived(ghost ? ghost.shown.slice(wordBox.word.trimStart().length) : '');
   function takeGhost() {
     if (!prepare.ref || !ghost) return;
     const target = prepare.ref;
@@ -159,8 +174,13 @@
     if (propagated.length) logPropagation(target, propagated);
     session.tally.touchesSeen = quippyTouched.size; // taken, not sent away
     cancelPrepare();
-    word = '';
     clearRefusals();
+  }
+
+  /** Tick or untick a citation by hand; ticking one hands the keyboard to the WORD box. */
+  function tick(i: number) {
+    toggleSelected(i);
+    if (prepare.selected.includes(i) && !(isInference && groundedNow < threshold)) wordEl?.focus();
   }
 
   function forge() {
@@ -173,13 +193,13 @@
   // are open, so a bare reject read as a verdict on the record on screen (playtest
   // 2026-12-21).
   const REASON_LINE: Record<CommitReason, string> = {
-    'wrong-word': 'value does not match the held word. commit aborted.',
+    'wrong-word': 'that is not the missing word. nothing was changed.',
     uncited:
-      'no forged citation carries this word. select the span where it stands and forge it. commit aborted.',
+      'the word is right, but no ticked citation contains it. cite it where it is printed in another record.',
     insufficient:
-      'grounding below threshold. forge more corroborating spans. commit aborted.',
+      'the word is right, but it needs more citations. cite other lines that contain it.',
     ungroundable:
-      'no reachable record grounds this field yet. open the records it cross-references. commit aborted.',
+      'no reachable record grounds this field yet. open the records it cross-references.',
   };
 
   const REASON_CODE: Record<CommitReason, string> = {
@@ -189,19 +209,31 @@
     ungroundable: 'E30',
   };
 
-  function reject(code: string, line: string, target: string) {
-    log(`${code} REJECT — ${spanLabel(target)}: ${line}`, 'reject');
+  function reject(code: string, line: string, target: string, cost = 0) {
+    log(`${code} REJECT — ${spanLabel(target)}: ${line}${cost ? ` ${cost} min.` : ''}`, 'reject');
   }
 
   const OWN_RECORD_LINE =
-    'a record cannot ground its own field. cite the word where it stands in another record. commit aborted.';
+    'the word is right, but the citation is from the same record. cite it where it is printed in another one.';
 
   function initiate() {
-    if (isCiteTail(word, wordBefore)) {
-      word = wordBefore;
+    if (isCiteTail(wordBox.word, wordBefore)) {
+      wordBox.word = wordBefore;
       return;
     }
+    const word = wordBox.word;
     if (!prepare.ref || !word.trim()) return;
+    // `open REF-05` typed here was judged as the missing word, and charged (2026-12-22).
+    if (isCommand(word)) {
+      wordBox.word = '';
+      runCommand(word);
+      return;
+    }
+    // Not judged, so not charged: the button is off, and ENTER here says why.
+    if (!selected.length) {
+      log(`${spanLabel(prepare.ref)}: cite the word first. select it in another record and press ENTER.`, 'reject');
+      return;
+    }
     const targetRef = prepare.ref;
     if (shiftOver()) {
       // Not judged, so not a refusal of the word.
@@ -209,12 +241,14 @@
       return;
     }
     const r = commitWithCitations(targetRef, word.trim(), selected);
-    if (!r.ok) spend(REFUSAL_MIN);
+    if (!r.ok) {
+      spend(REFUSAL_MIN);
+      wordBox.refused = r.reason ?? 'uncited';
+      wordEl?.select(); // the next word typed replaces the refused one
+    }
     if (r.ok) {
-      const how = isInference
-        ? `grounded ${r.grounded}/${r.threshold}`
-        : `cited ${r.citedBy?.length ?? 0}`;
-      log(`COMMIT OK — ${spanLabel(targetRef)} := "${word.trim()}" [${how}; via AMBER; exposure +0]`, 'ok');
+      const from = [...new Set((r.citedBy ?? []).map((c) => c.item))].join(', ');
+      log(`COMMIT OK — ${spanLabel(targetRef)} := "${word.trim()}", cited from ${from}. on file.`, 'ok');
       if (r.propagatedTo && r.propagatedTo.length) {
         logPropagation(targetRef, r.propagatedTo);
         // Fields that carry the same word fill with it. Said here, or the tally jumps
@@ -238,7 +272,6 @@
       // The unredaction is done — clear the PREPARE pin (not the workspace: a span
       // can ground more than one field, so staked citations survive).
       cancelPrepare();
-      word = '';
       clearRefusals();
       // The last field. The run does not end on this keystroke: QC reports the
       // consignment complete and the shift closes the way every shift closes.
@@ -262,12 +295,12 @@
       // The staked span carries the word but stands in the field's OWN record (a
       // filled field's line is on screen, and xref lists it). The plain E21 said no
       // citation carries the word, which the screen contradicts — name the real fault.
-      reject('E23', OWN_RECORD_LINE, targetRef);
+      reject('E23', OWN_RECORD_LINE, targetRef, REFUSAL_MIN);
       announceClock();
       noteRefusal(targetRef, false);
     } else {
       const reason = r.reason ?? 'uncited';
-      reject(REASON_CODE[reason], REASON_LINE[reason], targetRef);
+      reject(REASON_CODE[reason], REASON_LINE[reason], targetRef, REFUSAL_MIN);
       announceClock();
       // A second refusal of the same field is where the easy tool steps in
       // (ui.noteRefusal — rationed; never for E30).
@@ -278,7 +311,7 @@
   // Initiate is offered once the player has typed something and selected at least
   // one workspace citation toward it — the gate judges the rest. (You can select a
   // wrong case and learn from the reject; prepare stays active to fix it.)
-  const canInitiate = $derived(!!prepare.ref && !!word.trim() && selected.length > 0);
+  const canInitiate = $derived(!!prepare.ref && !!wordBox.word.trim() && selected.length > 0);
   function truncate(s: string, n = 56): string {
     return s.length > n ? s.slice(0, n - 1) + '…' : s;
   }
@@ -290,12 +323,12 @@
       <span class="lbl prepared">UNREDACTION PREPARED</span>
       <span class="target">{spanLabel(prepare.ref)}</span>
       {#if ui.activeFile && ui.activeFile !== splitRef(prepare.ref).item}
-        <span class="held">◂ held · {ui.activeFile} on screen</span>
+        <span class="held">◂ still working this one · {ui.activeFile} on screen</span>
       {/if}
     {:else}
       <span class="lbl">CONCORDANCE</span>
       {#if ref}<span class="target">{spanLabel(ref)}</span>{/if}
-      {#if held}<span class="held">◂ field held while you read</span>{/if}
+      {#if held}<span class="held">◂ still on this one while you read</span>{/if}
     {/if}
   </div>
 
@@ -318,11 +351,10 @@
     {:else}
       <p class="note">
         {#if isInference}
-          ASSEMBLE GROUNDING. This field takes {threshold} citations. Forge {threshold} different spans
-          that carry the word, from the records you have read; AMBER commits once grounding reaches threshold.
+          THIS FIELD TAKES {threshold} CITATIONS. The missing word is printed in other records. Find it in
+          {threshold} different lines, cite each one, then type the word.
         {:else}
-          FORGE A CITATION. Find the word where it stands in another record, select that span,
-          and forge it into your workspace. AMBER judges the citation at commit.
+          The missing word is printed in another record. Find it there, select it, cite it, then type it below.
         {/if}
       </p>
     {/if}
@@ -335,16 +367,16 @@
        before ever preparing an unredaction (the evidence-first flow). Prominent
        whenever there's a live selection; collapses to a one-line hint otherwise. -->
   <div class="section forge-section">
-    <div class="sec-head"><span class="lbl">FORGE — evidence</span></div>
+    <div class="sec-head"><span class="lbl">CITE</span></div>
     {#if sel}
       <div class="forge">
         <button type="button" class="forge-btn" onclick={forge}>
-          ＋ FORGE CITATION ◂ {sel.item}
+          ＋ CITE THIS · ENTER ◂ {sel.item}
         </button>
         <span class="sel-preview" title={sel.text}>「{truncate(sel.text)}」</span>
       </div>
     {:else}
-      <p class="sel-hint">drag across prose in a record to select it · ENTER on the empty line stakes it</p>
+      <p class="sel-hint">double-click a word in a record, or drag across a line, then press ENTER</p>
     {/if}
   </div>
 
@@ -356,7 +388,7 @@
     <div class="divider" aria-hidden="true"></div>
     <div class="section workspace-section">
       <div class="sec-head">
-        <span class="lbl">WORKSPACE</span>
+        <span class="lbl">YOUR CITATIONS</span>
         <span class="count">{workspace.citations.length}</span>
       </div>
       <ul class="buffer" bind:this={listEl}>
@@ -372,12 +404,20 @@
                 class="cit-btn"
                 role="checkbox"
                 aria-checked={isSel}
-                onclick={() => toggleSelected(i)}
+                onclick={() => tick(i)}
+                onkeydown={(e) => {
+                  // ENTER goes on to the word. It used to untick what a click had just ticked.
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  if (canInitiate) initiate();
+                  else wordEl?.focus();
+                }}
               >
                 <span class="chk">{isSel ? '☑' : '☐'}</span>
                 <span class="box">{isSupport ? '▣' : '▢'}</span>
                 <span class="src">{c.item}</span>
                 <span class="quote">「{truncate(c.text)}」</span>
+                {#if c.item === splitRef(prepare.ref).item}<span class="own">same record, does not count</span>{/if}
               </button>
             </li>
           {:else}
@@ -413,24 +453,28 @@
   {:else}
     <div class="divider" aria-hidden="true"></div>
     <div class="section unredact-section">
-      <div class="sec-head"><span class="lbl">UNREDACT — commit</span></div>
+      
 
       {#if isInference}
         <p class="meter">GROUNDING {groundedNow}/{threshold} {'▮'.repeat(groundedNow)}{'▯'.repeat(Math.max(0, threshold - groundedNow))}</p>
       {/if}
 
       <div class="entry">
-        <span class="lbl">WORD</span>
+        <span class="lbl" class:live={wordHasKeys}>WORD{wordHasKeys ? ' ◂ typing goes here' : ''}</span>
         <div class="word-box">
           <input
             type="text"
             spellcheck="false"
             autocomplete="off"
-            placeholder={ghost ? '' : 'type the recovered word'}
-            bind:value={word}
+            placeholder={ghost ? '' : 'type the missing word'}
+            bind:value={wordBox.word}
             bind:this={wordEl}
+            oninput={() => (wordBox.refused = null)}
+            onfocus={() => (wordHasKeys = true)}
+            onblur={() => (wordHasKeys = false)}
             onkeydown={(e) => {
               if (e.key === 'Enter') initiate();
+              else if (e.key === 'Escape') onLeaveWord();
               else if (e.key === 'Tab' && ghost && !e.shiftKey) {
                 e.preventDefault();
                 takeGhost();
@@ -438,7 +482,7 @@
             }}
           />
           {#if ghost}
-            <span class="ghost" aria-hidden="true"><span class="ghost-typed">{word.trimStart()}</span>{ghostRest}</span>
+            <span class="ghost" aria-hidden="true"><span class="ghost-typed">{wordBox.word.trimStart()}</span>{ghostRest}</span>
             <button type="button" class="ghost-take" tabindex="-1" onclick={takeGhost} aria-label="Quippy: take its word">
               ◇ Tab
             </button>
@@ -447,7 +491,13 @@
       </div>
 
       <button type="button" class="commit" disabled={!canInitiate} onclick={initiate}>
-        ▶ INITIATE UNREDACTION · {selected.length} citation{selected.length === 1 ? '' : 's'} selected
+        {#if !selected.length}
+          INITIATE UNREDACTION · {workspace.citations.some((c) => !c.used) ? 'tick or add a citation' : 'needs a citation'}{wordBox.word.trim() ? '' : ' and a word'}
+        {:else if !wordBox.word.trim()}
+          INITIATE UNREDACTION · needs a word
+        {:else}
+          ▶ INITIATE UNREDACTION · ENTER
+        {/if}
       </button>
       <button type="button" class="cancel" onclick={cancelPrepare}>✕ cancel</button>
       <!-- Quippy's sticker, stuck onto AMBER's own panel right after a refusal: the
@@ -497,12 +547,13 @@
     padding: 0.6rem 0.75rem 0.7rem;
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto; /* the full column, so the commit controls sit still at the bottom */
     min-height: 0;
     font-family: var(--amber-font, ui-monospace), monospace;
     font-size: 1rem;
     color: var(--amber-fg-dim, #8a6a2c);
   }
-  .lk-scroll { flex: 0 1 auto; min-height: 4rem; overflow-y: auto; }
+  .lk-scroll { flex: 1 1 auto; min-height: 4rem; overflow-y: auto; }
   .lk-head, .divider, .unredact-section { flex: 0 0 auto; }
   .lk-head {
     display: flex;
@@ -519,6 +570,7 @@
     letter-spacing: 0.1em;
     font-size: 0.85rem;
   }
+  .lbl.live { color: var(--amber-green, #8ad0a0); }
   .lbl.prepared { color: var(--slot-inserted-fg, #e8a33d); }
   .target { color: var(--amber-fg, #e8b24d); letter-spacing: 0.04em; overflow-wrap: anywhere; }
   .held { color: var(--amber-green, #8ad0a0); font-size: 0.85rem; letter-spacing: 0.04em; }
@@ -596,6 +648,7 @@
     padding: 0 0.3ch;
   }
   .cit .quote { flex: 1 1 auto; color: var(--amber-fg-dim, #8a6a2c); font-style: italic; overflow-wrap: anywhere; }
+  .cit .own { flex: 0 0 auto; color: var(--amber-red, #e85d5d); font-size: 0.8rem; }
   .cit .drop {
     flex: 0 0 auto;
     background: none; border: none; color: #6b5050; cursor: pointer;

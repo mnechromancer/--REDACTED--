@@ -270,7 +270,7 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     captureSelection('SCP-41B-002', 'the holding alpha names');
     const forged = forgeCitation();
     expect(forged).toEqual({ item: 'SCP-41B-002', text: 'the holding alpha names' });
-    expect(workspace.citations).toEqual([{ item: 'SCP-41B-002', text: 'the holding alpha names' }]);
+    expect(workspace.citations).toMatchObject([{ item: 'SCP-41B-002', text: 'the holding alpha names' }]);
   });
 
   it('forging the SAME span twice de-dupes (one entry in the workspace)', () => {
@@ -281,9 +281,10 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
   });
 
   it('citing an already staked span while preparing selects it for that field', () => {
+    beginPrepare(makeRef('SCP-41B-002', 'a1')); // cited for one field…
     captureSelection('SCP-41B-003', 'a gamma reading');
     forgeCitation();
-    beginPrepare(makeRef('SCP-41B-001', 'a1'));
+    beginPrepare(makeRef('SCP-41B-001', 'a1')); // …then another is prepared
     expect(prepare.selected).toEqual([]);
     forgeCitation();
     expect(workspace.citations).toHaveLength(1);
@@ -301,7 +302,7 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     forgeCitation();
     const last = terminal.lines[terminal.lines.length - 1];
     expect(last.tone).toBe('reject');
-    expect(last.text).toMatch(/already staked/);
+    expect(last.text).toMatch(/already cited/);
     expect(last.text).toMatch(/differ in text/); // the way out is stated, not hinted
   });
 
@@ -318,7 +319,7 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     forgeCitation();
     expect(workspace.citations.length).toBe(2);
     removeCitation(0);
-    expect(workspace.citations).toEqual([{ item: 'SCP-41B-002', text: 'alpha two' }]);
+    expect(workspace.citations).toMatchObject([{ item: 'SCP-41B-002', text: 'alpha two' }]);
     removeCitation(0);
     expect(workspace.citations).toEqual([]);
   });
@@ -354,10 +355,10 @@ describe('the citation workspace + prepare (playtest redesign — target-free fo
     captureSelection('SCP-41B-002', 'alpha two');
     forgeCitation();
     beginPrepare(F1_A1);
-    toggleSelected(1); // hand-select "alpha two" (index 1)
+    toggleSelected(0); // both came ticked; leave only "alpha two" (index 1)
     expect(selectedCitations()).toEqual([{ item: 'SCP-41B-002', text: 'alpha two' }]);
     removeCitation(0); // drop "alpha one" — index 1 shifts down to 0
-    expect(workspace.citations).toEqual([{ item: 'SCP-41B-002', text: 'alpha two' }]);
+    expect(workspace.citations).toMatchObject([{ item: 'SCP-41B-002', text: 'alpha two' }]);
     expect(selectedCitations()).toEqual([{ item: 'SCP-41B-002', text: 'alpha two' }]); // selection followed it
   });
 

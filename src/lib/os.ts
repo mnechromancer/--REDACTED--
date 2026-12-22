@@ -90,6 +90,12 @@ function readingLabel(item: string): string {
  * `ls` — list the holdings. `filter` narrows to one section: 'shelf' (the local
  * reference volumes) or 'batch' (the mounted consignments). Omitted ⇒ both.
  */
+/** What is printed on a shelf volume's spine: its heading, without the designation. */
+function spineTitle(f: ScpFile): string {
+  const heading = /^#\s+(.+)$/m.exec(f.body)?.[1] ?? f.object_class;
+  return heading.replace(`${f.item} — `, '');
+}
+
 export function lsLines(filter?: 'batch' | 'shelf'): string[] {
   const lines: string[] = [];
   const files = Object.values(corpus);
@@ -97,7 +103,7 @@ export function lsLines(filter?: 'batch' | 'shelf'): string[] {
   if (filter !== 'batch') {
     const shelf = files.filter((f) => collectionOf(f) === 'local');
     lines.push(`SHELF — ${shelf.length} reference volume(s)`);
-    for (const f of shelf) lines.push(`  ${f.item} · ${f.object_class} · ${readingLabel(f.item)}`);
+    for (const f of shelf) lines.push(`  ${f.item} · ${spineTitle(f)} · ${readingLabel(f.item)}`);
   }
 
   if (filter !== 'shelf') {
@@ -261,7 +267,7 @@ function docketRows(file: ScpFile): { ref: string; label: string; state: FieldSt
     .filter((a) => !onScreen || onScreen.has(a.id))
     .map((a) => {
       const ref = makeRef(file.item, a.id);
-      return { ref, label: `#${a.id} ${a.slot_type}`, state: fieldState(ref) };
+      return { ref, label: `#${a.id}`, state: fieldState(ref) };
     });
 }
 
@@ -330,7 +336,7 @@ function slipFor(ref: string): string[] {
   const o = overlay[ref];
   if (!o) return [`  ${ref} — no reconstruction on file.`];
   const lines = [
-    `CITATION SLIP — ${ref} (${anchorOf(ref).slot_type})`,
+    `CITATION SLIP — ${ref}`,
     `  WORD ...... 「${o.value}」${o.contradicts_truth ? ' · DISAGREES WITH RECORD' : ''}`,
     `  FILED ..... ${o.day ? `DAY ${o.day} · ` : ''}${filedAs(o)}`,
   ];

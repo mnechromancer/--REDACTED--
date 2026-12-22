@@ -31,7 +31,27 @@
     const range = sel.getRangeAt(0);
     // Only claim the selection if it is anchored within THIS pane's body.
     if (!bodyEl.contains(range.commonAncestorContainer)) return;
-    captureSelection(file.item, sel.toString());
+    const [lead, tail] = cutLetters(range);
+    captureSelection(file.item, lead + sel.toString() + tail);
+  }
+
+  // A drag that starts or stops inside a word takes the whole word: new players staked
+  // "ot may not be presumed" (2026-12-22).
+  function cutLetters(range: Range): [string, string] {
+    const letter = /[\p{L}\p{N}]/u;
+    let lead = '';
+    let tail = '';
+    if (range.startContainer.nodeType === Node.TEXT_NODE) {
+      const t = range.startContainer.textContent ?? '';
+      let i = range.startOffset;
+      if (letter.test(t[i] ?? '')) while (i > 0 && letter.test(t[i - 1])) lead = t[--i] + lead;
+    }
+    if (range.endContainer.nodeType === Node.TEXT_NODE) {
+      const t = range.endContainer.textContent ?? '';
+      let i = range.endOffset;
+      if (letter.test(t[i - 1] ?? '')) while (i < t.length && letter.test(t[i])) tail += t[i++];
+    }
+    return [lead, tail];
   }
 
   // A record opens at its top. It used to open wherever the last one was scrolled to

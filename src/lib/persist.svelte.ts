@@ -131,7 +131,10 @@ const TONES: readonly LogTone[] = ['system', 'ok', 'reject', 'echo'];
 function citation(c: unknown): ForgedCitation | null {
   const x = c as Partial<ForgedCitation> | null;
   if (!x || typeof x.item !== 'string' || typeof x.text !== 'string' || !corpus[x.item]) return null;
-  return x.used === true ? { item: x.item, text: x.text, used: true } : { item: x.item, text: x.text };
+  const out: ForgedCitation = { item: x.item, text: x.text };
+  if (x.used === true) out.used = true;
+  if (x.loose === true) out.loose = true;
+  return out;
 }
 
 /**
