@@ -220,7 +220,7 @@
             </button>
           </div>
         {:else if returned !== null}
-          <p class="q-fillline {band}">{returned} note{returned === 1 ? '' : 's'} on your pad. Type notes.</p>
+          <p class="q-fillline {band}">{returned} note{returned === 1 ? '' : 's'} on your pad. Type “notes” to see {returned === 1 ? 'it' : 'them'}.</p>
         {/if}
       {:else if justFilled && ref}
         <p class="q-done {band}">{lastLine}</p>

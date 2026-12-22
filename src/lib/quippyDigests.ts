@@ -18,7 +18,7 @@ export const QUIPPY_DIGESTS: Record<string, string[]> = {
   'SCP-41B-103': [
     'A book of old mine chants on Stack II.',
     'Understand the verses and you start saying them. Carrying the book is fine.',
-    'New rule: file it, never read it.',
+    "It's on the no-read list now. You can still file it.",
   ],
   'SCP-41B-104': [
     'This order covers the whole delivery, copies too.',
@@ -49,7 +49,7 @@ export const QUIPPY_DIGESTS: Record<string, string[]> = {
   'SCP-41B-205': [
     "The reading schedule. Lots get read aloud so they don't go quiet.",
     'One book is on the no-read list.',
-    'Copies go to three offices. All routine.',
+    'Copies go to three places. All routine.',
   ],
   // Day 3 — the sentence that matters is missing.
   'SCP-41B-301': [
@@ -59,11 +59,11 @@ export const QUIPPY_DIGESTS: Record<string, string[]> = {
   ],
   'SCP-41B-302': [
     "The inventory and the mine survey don't match.",
-    'Some stock is assigned to a sealed working.',
-    'Survey will check again. Open item.',
+    'Some stock is listed in a part of the mine that got sealed.',
+    'The surveyors will check again. Still open.',
   ],
   'SCP-41B-303': [
-    'A mining claim. Patented, then given up at conversion.',
+    'A mining claim. Patented, then given up when the archive moved in.',
     "A junior clerk's log is bound in at the back.",
     'Mostly legal wording.',
   ],
