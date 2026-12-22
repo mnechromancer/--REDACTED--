@@ -3,7 +3,7 @@
 // out the sentence that matters. No digest carries a word any field is asking for.
 // Voice: bright office helper, short and plain. Every line names what it is about: no
 // "it" or "they", and things are passive, not actors (owner's rulings 2026-12-21).
-// DRAFT COPY — awaiting the owner's read.
+// Copy approved by the owner 2026-12-21.
 export const QUIPPY_DIGESTS: Record<string, string[]> = {
   // Day 1 — accurate.
   'SCP-41B-101': [
