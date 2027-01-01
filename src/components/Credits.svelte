@@ -23,6 +23,7 @@
         {/each}
       </ul>
       <p>Site-41B, its records and Quippy are by Jamison Ducey. The authors above had no part in making the game.</p>
+      <p>The story of Site-41B is shared under <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY-SA 3.0</a> too.</p>
     </div>
   {/if}
 </div>

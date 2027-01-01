@@ -55,7 +55,8 @@ authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).
    wipe (Quippy's fills surviving is a tell); exposure/breaches/taint are run state.
    Never add another in-fiction persistence channel — offering one is Quippy's pitch.
 8. **Licensing:** flavor may echo canon; every ground truth original; nothing verbatim. Credits to the SCP Wiki
-   and its authors live in `src/lib/credits.ts` (login and endings).
+   and its authors live in `src/lib/credits.ts` (login and endings). The story is CC BY-SA 3.0, the code all rights
+   reserved: `LICENSE.md` lists which is which.
 
 ## Corpus schema (authority: `src/lib/corpus.ts`; authoring view: `entry_authoring.md`)
 Anchor: `id`, `slot_type` (object|agent|location|outcome), `truth` (the ONE redacted
