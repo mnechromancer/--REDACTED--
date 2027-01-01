@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.1 (2027-01-01)
+- Credits at the login and on both endings: the SCP Foundation, and the articles the game owes most to.
+
 ## 1.2.0 (2026-12-21)
 - Your shift is saved in the browser. Close the tab and pick it up later.
 - A shift clock: AMBER work takes station time, Quippy takes none.

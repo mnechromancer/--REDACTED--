@@ -54,7 +54,8 @@ authoring plugin: `plugins/site41b-authoring/` (`npm run plugin:install`).
 7. **Notes die at 4 PM; cited commits survive** (built). The whole overlay persists the
    wipe (Quippy's fills surviving is a tell); exposure/breaches/taint are run state.
    Never add another in-fiction persistence channel — offering one is Quippy's pitch.
-8. **Licensing:** flavor may echo canon; every ground truth original; nothing verbatim.
+8. **Licensing:** flavor may echo canon; every ground truth original; nothing verbatim. Credits to the SCP Wiki
+   and its authors live in `src/lib/credits.ts` (login and endings).
 
 ## Corpus schema (authority: `src/lib/corpus.ts`; authoring view: `entry_authoring.md`)
 Anchor: `id`, `slot_type` (object|agent|location|outcome), `truth` (the ONE redacted
