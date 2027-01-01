@@ -19,6 +19,7 @@
   import AmberTerminal from './components/AmberTerminal.svelte';
   import QuippyPanel from './components/QuippyPanel.svelte';
   import QuippyPeeker from './components/QuippyPeeker.svelte';
+  import Credits from './components/Credits.svelte';
   import EndState from './components/EndState.svelte';
   import corpusData from '../static/corpus.json';
 
@@ -254,7 +255,7 @@
       // morning screen already up. It belongs to the command, not to the screen —
       // none of these screens has an input, so a keystroke from one is never theirs.
       if ((e.target as HTMLElement | null)?.tagName === 'INPUT') return;
-      if (bootDone && (e.target as HTMLElement | null)?.tagName === 'BUTTON') return;
+      if (bootDone && ['BUTTON', 'A'].includes((e.target as HTMLElement | null)?.tagName ?? '')) return;
       if (!bootDone) {
         e.preventDefault();
         skipBoot();
@@ -301,6 +302,7 @@
             <button class="boot-begin" onclick={proceed}>▶ BEGIN SHIFT</button>
             <span class="ready-hint">[ press ENTER ]</span>
           {/if}
+          {#if screen !== 'morning'}<Credits />{/if}
         </div>
       {:else}
         <button type="button" class="boot-skip" onclick={skipBoot}>type-out in progress · press any key to skip</button>

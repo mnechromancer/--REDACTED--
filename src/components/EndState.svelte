@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Credits from './Credits.svelte';
   // The end-state surface (design_document.md §6, scp_x_bible.md §5). Reads the
   // no-Quippy ending from provenance, not a counter. Two terminal outcomes:
   //   loop-broken — the true ending: the corpus reconstructed by hand, zero Quippy.
@@ -94,6 +95,7 @@
         </div>
       {/if}
       <button class="restart" onclick={newShift}>↺ NEW SHIFT</button>
+      <Credits />
     </div>
   </div>
 {/if}
@@ -114,6 +116,8 @@
   }
   .end-card {
     max-width: 36rem;
+    max-height: calc(100% - 3.4rem - 2px); /* opened credits make it taller than the window */
+    overflow-y: auto;
     background: #07120d;
     border: 1px solid #1c4a3c;
     border-radius: 5px;
