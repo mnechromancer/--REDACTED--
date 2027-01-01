@@ -31,3 +31,8 @@ game most:
 
 Site-41B, its records and Quippy are by Jamison Ducey. The authors above had no part in
 making the game. The list the game shows is in `src/lib/credits.ts`.
+
+## License
+
+The story is shared under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The
+code is not: all rights reserved. [LICENSE.md](LICENSE.md) says which files are which.
